@@ -1,432 +1,1188 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>C_ckfish Chess — play the legend</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C_ckfish Chess — play the legend</title>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script>window.Chess || document.write('<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"><\/script>');</script>
+    <!-- chess.js: основной CDN + запасной, чтобы не было белого экрана -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script>window.Chess || document.write('<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"><\/script>');</script>
 
-<style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    <!-- FAVICON: просто твой файл cockfish.png, без встроенных SVG -->
+    <link rel="icon" type="image/png" href="cockfish.png">
+    <link rel="apple-touch-icon" href="cockfish.png">
 
-    body {
-        background: #1b1917;
-        color: #e0e0e0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        min-height: 100vh;
-        padding: 16px;
-    }
+    <style>
+        /* ============================================================
+           1. БАЗА: сброс, фон, сетка страницы
+        ============================================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
-    .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 400px;
-        gap: 16px;
-        align-items: start;
-    }
+        body {
+            background: #1b1917;
+            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            padding: 16px;
+        }
 
-    .left-panel { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 400px;
+            gap: 16px;
+            align-items: start;
+        }
 
-    .playerbar {
-        display: flex; align-items: center; gap: 10px;
-        padding: 6px 4px; width: 100%; max-width: 590px;
-    }
-    .playerbar .avatar {
-        width: 44px; height: 44px; border-radius: 6px;
-        object-fit: cover; background: #3a3835; flex-shrink: 0;
-    }
-    .playerbar .pname {
-        font-weight: 700; font-size: 1.05rem; color: #f0f0f0;
-        display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
-    }
-    .playerbar .pname .elo { color: #b0aca6; font-weight: 600; }
-    .playerbar .flag { font-size: 1.15rem; display: inline-flex; align-items: center; }
-    .playerbar .flag img {
-        width: 22px; height: 16px; object-fit: cover;
-        border-radius: 2px; box-shadow: 0 0 2px rgba(0,0,0,0.6);
-    }
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
 
-    .captured {
-        font-size: 1rem; letter-spacing: 1px; opacity: 0.9;
-        display: inline-flex; align-items: center; gap: 1px;
-    }
-    .cap-g.w { color: #f5f5f5; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
-    .cap-g.b { color: #26221e; text-shadow: 0 1px 1px rgba(255,255,255,0.25); }
-    .cap-adv { color: #81b64c; font-weight: 700; font-size: 0.85rem; margin-left: 4px; }
+        /* ============================================================
+           2. ПАНЕЛИ ИГРОКОВ (аватар, имя, флаг, съеденные фигуры, часы)
+        ============================================================ */
+        .playerbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 4px;
+            width: 100%;
+            max-width: 590px;
+        }
 
-    .playermeta {
-        width: 100%; font-size: 0.78rem; color: #8a8681;
-        padding-left: 54px; margin-top: -2px;
-    }
+        .playerbar .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 6px;
+            object-fit: cover;
+            background: #3a3835;
+            flex-shrink: 0;
+        }
 
-    .turn-dot {
-        width: 9px; height: 9px; border-radius: 50%;
-        background: #555; display: inline-block; transition: background 0.2s;
-    }
-    .playerbar.active .turn-dot { background: #81b64c; box-shadow: 0 0 6px #81b64c; }
+        .playerbar .pname {
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
 
-    .clock {
-        font-family: "SF Mono", Consolas, monospace;
-        font-size: 1.05rem; font-weight: 700;
-        background: #3a3835; color: #c9c5bf;
-        padding: 5px 12px; border-radius: 6px;
-        min-width: 74px; text-align: center;
-        transition: background 0.2s, color 0.2s;
-    }
-    .clock.active { background: #5a5852; color: #fff; }
-    .clock.low { background: #7a2e2a; color: #ffd7d0; }
-    .clock.hidden { display: none; }
+        .playerbar .pname .elo {
+            color: #b0aca6;
+            font-weight: 600;
+        }
 
-    .icon-btn {
-        background: none; border: none; color: #9a9691; cursor: pointer;
-        padding: 6px; border-radius: 6px;
-        display: inline-flex; align-items: center; justify-content: center;
-        transition: background 0.15s, color 0.15s;
-    }
-    .icon-btn:hover { background: #33302c; color: #fff; }
-    .icon-btn svg { width: 20px; height: 20px; }
-    .lang-label { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.5px; }
-    .playerbar .spacer { flex: 1; }
+        .playerbar .flag {
+            font-size: 1.15rem;
+            display: inline-flex;
+            align-items: center;
+        }
 
-    .board-row {
-        display: flex; gap: 10px; align-items: stretch;
-        width: 100%; max-width: 590px; order: 2;
-    }
-    .mat-bar {
-        width: 14px; border-radius: 3px; overflow: hidden;
-        background: #35322e; position: relative; flex-shrink: 0;
-        box-shadow: inset 0 0 4px rgba(0,0,0,0.6);
-    }
-    .mat-fill {
-        position: absolute; bottom: 0; left: 0; right: 0;
-        background: #e8e4dc; transition: height 0.35s ease; height: 50%;
-    }
-    .board-frame {
-        position: relative; flex: 1; aspect-ratio: 1;
-        border-radius: 4px; overflow: hidden;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.55);
-    }
-    .board {
-        display: grid;
-        grid-template-columns: repeat(8, 1fr);
-        grid-template-rows: repeat(8, 1fr);
-        width: 100%; height: 100%;
-        touch-action: none; /* prevent scroll / pinch during drag */
-    }
-    .square {
-        position: relative;
-        display: flex; justify-content: center; align-items: center;
-        cursor: pointer; user-select: none;
-    }
-    .square.light { background: #e8e0b4; }
-    .square.dark  { background: #b9884d; }
-    .square.light.last-move, .square.light.selected { background: #f6f669; }
-    .square.dark.last-move,  .square.dark.selected  { background: #baca44; }
-    .square.hint { box-shadow: inset 0 0 0 100px rgba(60,120,200,0.55); }
-    .square.possible-move::after {
-        content: ''; position: absolute; width: 30%; height: 30%;
-        background: rgba(20,20,10,0.25); border-radius: 50%; pointer-events: none;
-    }
-    .square.possible-capture::after {
-        content: ''; position: absolute; width: 92%; height: 92%;
-        border: 5px solid rgba(20,20,10,0.25); border-radius: 50%; pointer-events: none;
-    }
-    .coord { position: absolute; font-size: 0.75rem; font-weight: 700; pointer-events: none; z-index: 1; }
-    .coord.rank { top: 3px; left: 4px; }
-    .coord.file { bottom: 2px; right: 4px; }
-    .square.light .coord { color: #b9884d; }
-    .square.dark  .coord { color: #e8e0b4; }
+        .playerbar .flag img {
+            width: 22px;
+            height: 16px;
+            object-fit: cover;
+            border-radius: 2px;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+        }
 
-    /* Курсоры grab для своих фигур */
-    .square.can-grab { cursor: grab; }
-    body.dragging, body.dragging * { cursor: grabbing !important; }
-    body.dragging { user-select: none; }
+        /* Съеденные фигуры рядом с именем */
+        .captured {
+            font-size: 1rem;
+            letter-spacing: 1px;
+            opacity: 0.9;
+            display: inline-flex;
+            align-items: center;
+            gap: 1px;
+        }
 
-    .piece-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-    .pc {
-        position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%;
-        display: flex; align-items: center; justify-content: center;
-        transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
-        will-change: transform;
-    }
-    .pc img, .pc .piece-fallback {
-        width: 92%; height: 92%; object-fit: contain; display: block;
-        transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
-    }
-    .pc .piece-fallback { width: auto; height: auto; font-size: min(50px, 9vw); line-height: 1; }
-    .pc .piece-fallback.w { color: #f9f9f9; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-    .pc .piece-fallback.b { color: #1f1f1f; text-shadow: 0 1px 2px rgba(255,255,255,0.3); }
+        .cap-g.w {
+            color: #f5f5f5;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+        }
 
-    /* Полупрозрачный "призрак" на исходной клетке во время drag */
-    .pc.drag-source { opacity: 0.25; transition: none; }
-    .pc.dying { opacity: 0; }
-    .pc.dying img, .pc.dying .piece-fallback { transform: scale(0.4); opacity: 0.4; }
-    .pc.spawn img, .pc.spawn .piece-fallback { transform: scale(0.2); opacity: 0; }
+        .cap-g.b {
+            color: #26221e;
+            text-shadow: 0 1px 1px rgba(255, 255, 255, 0.25);
+        }
 
-    /* Плавающий клон фигуры под курсором */
-    .drag-ghost {
-        position: fixed;
-        pointer-events: none;
-        z-index: 9999;
-        width: 70px; height: 70px;
-        display: flex; align-items: center; justify-content: center;
-        transform: translate(-50%, -50%);
-        filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55));
-    }
-    .drag-ghost img, .drag-ghost .piece-fallback {
-        width: 95%; height: 95%; object-fit: contain; display: block;
-    }
-    .drag-ghost .piece-fallback {
-        width: auto; height: auto; font-size: 56px; line-height: 1;
-    }
-    .drag-ghost .piece-fallback.w { color: #f9f9f9; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-    .drag-ghost .piece-fallback.b { color: #1f1f1f; text-shadow: 0 1px 2px rgba(255,255,255,0.3); }
+        .cap-adv {
+            color: #81b64c;
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-left: 4px;
+        }
 
-    .game-over-overlay {
-        position: absolute; inset: 0; background: rgba(0,0,0,0.88);
-        display: none; flex-direction: column;
-        justify-content: center; align-items: center;
-        text-align: center; padding: 20px; z-index: 10;
-    }
-    .game-over-overlay.active { display: flex; }
-    .game-over-overlay h2 { color: #ff6b5e; font-size: 1.6rem; margin-bottom: 10px; }
-    .game-over-overlay p { color: #ccc; margin-bottom: 18px; }
+        /* Строка статистики под именем */
+        .playermeta {
+            width: 100%;
+            font-size: 0.78rem;
+            color: #8a8681;
+            padding-left: 54px;
+            margin-top: -2px;
+        }
 
-    .btn {
-        background: #3a3835; border: none; color: #e0e0e0;
-        padding: 9px 18px; border-radius: 6px; cursor: pointer;
-        font-size: 0.95rem; transition: background 0.15s;
-    }
-    .btn:hover { background: #4a4844; }
-    .btn-primary { background: #81b64c; color: #fff; }
-    .btn-primary:hover { background: #6fa03d; }
+        /* Индикатор очереди хода */
+        .turn-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #555;
+            display: inline-block;
+            transition: background 0.2s;
+        }
 
-    .right-panel {
-        background: #262421; border-radius: 6px;
-        display: flex; flex-direction: column; overflow: hidden;
-        height: calc(100vh - 32px); min-height: 620px; max-height: 860px;
-    }
-    .rp-header {
-        background: #2f2d2a; padding: 12px; text-align: center;
-        font-weight: 700; font-size: 1.05rem; color: #f0f0f0;
-    }
-    .chatbox {
-        height: 200px; overflow-y: auto; padding: 14px;
-        display: flex; flex-direction: column; gap: 10px; background: #262421;
-    }
-    .msg-row { display: flex; gap: 10px; align-items: flex-start; }
-    .msg-row .bot-avatar {
-        width: 48px; height: 48px; border-radius: 6px;
-        object-fit: cover; background: #3a3835; flex-shrink: 0;
-    }
-    .msg-col { display: flex; flex-direction: column; gap: 8px; max-width: 85%; }
-    .bubble {
-        background: #f5f5f5; color: #2b2b2b;
-        padding: 10px 14px; border-radius: 10px;
-        font-size: 0.93rem; line-height: 1.4;
-        position: relative; animation: pop 0.25s ease; word-break: break-word;
-    }
-    .bubble::before {
-        content: ''; position: absolute; left: -7px; top: 14px;
-        border: 7px solid transparent; border-right-color: #f5f5f5; border-left: 0;
-    }
+        .playerbar.active .turn-dot {
+            background: #81b64c;
+            box-shadow: 0 0 6px #81b64c;
+        }
 
-    @keyframes pop {
-        from { opacity: 0; transform: translateY(8px) scale(0.97); }
-        to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
+        /* Часы */
+        .clock {
+            font-family: "SF Mono", Consolas, monospace;
+            font-size: 1.05rem;
+            font-weight: 700;
+            background: #3a3835;
+            color: #c9c5bf;
+            padding: 5px 12px;
+            border-radius: 6px;
+            min-width: 74px;
+            text-align: center;
+            transition: background 0.2s, color 0.2s;
+        }
 
-    .statusbar {
-        background: #2f2d2a;
-        border-top: 1px solid #3a3835; border-bottom: 1px solid #3a3835;
-        padding: 8px 12px; display: flex; align-items: center; gap: 8px;
-        font-size: 0.88rem; color: #c9c5bf;
-    }
-    .statusbar .spacer { flex: 1; }
-    .statusbar .icon-btn svg { width: 17px; height: 17px; }
-    .statusbar .icon-btn { padding: 4px; }
-    .btn-live {
-        background: #81b64c; color: #fff; border: none;
-        padding: 3px 10px; border-radius: 5px;
-        font-size: 0.78rem; cursor: pointer; display: none;
-    }
-    .btn-live.visible { display: inline-block; }
+        .clock.active {
+            background: #5a5852;
+            color: #fff;
+        }
 
-    .movelist { flex: 1; overflow-y: auto; padding: 8px 6px; font-size: 0.93rem; background: #262421; }
-    .move-row { display: grid; grid-template-columns: 40px 1fr 1fr; padding: 2px 6px; border-radius: 4px; }
-    .move-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
-    .move-row .num { color: #8a8681; }
-    .move-cell { padding: 3px 10px; border-radius: 4px; color: #e6e2dc; font-weight: 600; cursor: pointer; }
-    .move-cell:hover { background: #3a3835; }
-    .move-cell.current { background: #4a4844; color: #fff; }
-    .move-cell.viewed { background: #81b64c; color: #fff; }
-    .move-cell.joke { color: #ff9d94; }
-    .move-cell.empty { cursor: default; }
-    .move-cell.empty:hover { background: transparent; }
+        .clock.low {
+            background: #7a2e2a;
+            color: #ffd7d0;
+        }
 
-    .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 12px; background: #262421; }
-    .action-btn {
-        background: #3a3835; border: none; border-radius: 8px;
-        color: #c9c5bf; padding: 13px 0; cursor: pointer;
-        display: flex; align-items: center; justify-content: center;
-        transition: background 0.15s, color 0.15s;
-    }
-    .action-btn:hover { background: #4a4844; color: #fff; }
-    .action-btn svg { width: 22px; height: 22px; }
-    .actions-small { display: flex; gap: 6px; padding: 0 12px 12px; background: #262421; }
+        .clock.hidden {
+            display: none;
+        }
 
-    .modal {
-        display: none; position: fixed; inset: 0;
-        background: rgba(0,0,0,0.8); z-index: 1000;
-        justify-content: center; align-items: center;
-    }
-    .modal.active { display: flex; }
-    .modal-content {
-        background: #262421; padding: 26px; border-radius: 10px;
-        width: 92%; max-width: 460px; border: 1px solid #3a3835;
-        max-height: 90vh; overflow-y: auto;
-    }
-    .modal-content h2 { margin-bottom: 18px; color: #81b64c; }
-    .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; margin-bottom: 5px; color: #aaa69f; font-size: 0.88rem; }
-    .form-group input, .form-group select {
-        width: 100%; padding: 9px 10px; border-radius: 6px;
-        border: 1px solid #3a3835; background: #1b1917;
-        color: #f0f0f0; font-size: 0.95rem;
-    }
-    .form-group input[type="checkbox"] { width: auto; margin-right: 8px; }
-    .fen-row { display: flex; gap: 8px; }
-    .fen-row input { flex: 1; font-family: monospace; font-size: 0.8rem; }
-    .fen-row button { flex-shrink: 0; padding: 8px 12px; font-size: 0.85rem; }
+        /* Кнопки-иконки */
+        .icon-btn {
+            background: none;
+            border: none;
+            color: #9a9691;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s;
+        }
 
-    @keyframes flashBad {
-        0%, 100% { border-color: #3a3835; box-shadow: none; }
-        50% { border-color: #ff5544; box-shadow: 0 0 10px rgba(255,85,68,0.6); }
-    }
-    .flash-bad { animation: flashBad 0.45s ease 2; }
+        .icon-btn:hover {
+            background: #33302c;
+            color: #fff;
+        }
 
-    .avatar-import-row { display: flex; gap: 10px; align-items: center; }
-    .avatar-import-row img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #3a3835; }
-    .modal-buttons { display: flex; gap: 10px; margin-top: 18px; }
-    .modal-buttons button { flex: 1; }
+        .icon-btn svg {
+            width: 20px;
+            height: 20px;
+        }
 
-    .side-modal-content { max-width: 540px; }
-    .side-hint { color: #aaa69f; font-size: 0.9rem; margin-bottom: 16px; line-height: 1.4; }
-    .side-options { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-    .side-tile {
-        background: #3a3835; border: 2px solid transparent; border-radius: 10px;
-        padding: 20px 10px; cursor: pointer; text-align: center;
-        color: #eee; font-weight: 700; font-size: 1rem; transition: all 0.15s;
-    }
-    .side-tile:hover { background: #4a4844; transform: translateY(-3px); border-color: #81b64c; }
-    .side-tile .glyph { font-size: 46px; display: block; margin-bottom: 10px; line-height: 1; }
-    .side-tile.white .glyph { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
-    .side-tile.black .glyph { color: #141414; text-shadow: 0 1px 3px rgba(255,255,255,0.35); }
-    .side-current { margin-top: 14px; font-size: 0.85rem; color: #8a8681; text-align: center; }
+        .lang-label {
+            font-weight: 700;
+            font-size: 0.8rem;
+            letter-spacing: 0.5px;
+        }
 
-    .promo-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
-    .promo-tile {
-        background: #3a3835; border: 2px solid transparent; border-radius: 8px;
-        padding: 16px 8px; cursor: pointer; text-align: center;
-        color: #eee; font-weight: 600; font-size: 0.9rem; transition: all 0.15s;
-    }
-    .promo-tile:hover { background: #4a4844; border-color: #81b64c; transform: translateY(-2px); }
-    .promo-tile .glyph { font-size: 36px; display: block; margin-bottom: 6px; line-height: 1; }
+        .playerbar .spacer {
+            flex: 1;
+        }
 
-    /* LEGAL-PLAY SWITCH (always denies) */
-    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .switch-row label { margin: 0; cursor: pointer; }
-    .switch { position: relative; width: 46px; height: 24px; flex-shrink: 0; display: inline-block; }
-    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-    .slider {
-        position: absolute; inset: 0;
-        background: #3a3835; border-radius: 999px;
-        cursor: pointer; transition: background 0.2s;
-    }
-    .slider::before {
-        content: ''; position: absolute;
-        width: 18px; height: 18px; left: 3px; top: 3px;
-        background: #c9c5bf; border-radius: 50%;
-        transition: transform 0.2s, background 0.2s;
-    }
-    .switch input:checked + .slider { background: #81b64c; }
-    .switch input:checked + .slider::before { transform: translateX(22px); background: #fff; }
-    .switch.deny { animation: denyShake 0.4s ease; }
-    @keyframes denyShake {
-        0%, 100% { transform: translateX(0); }
-        20% { transform: translateX(-4px); }
-        40% { transform: translateX(4px); }
-        60% { transform: translateX(-3px); }
-        80% { transform: translateX(3px); }
-    }
+        /* ============================================================
+           3. ДОСКА + МАТЕРИАЛЬНАЯ ПОЛОСА
+        ============================================================ */
+        .board-row {
+            display: flex;
+            gap: 10px;
+            align-items: stretch;
+            width: 100%;
+            max-width: 590px;
+            order: 2;
+        }
 
-    /* IN-PAGE ERROR WINDOW (terminal style) */
-    .err-modal-content {
-        max-width: 540px; padding: 0; overflow: hidden;
-        background: #101010; border: 1px solid #3a3835;
-    }
-    .err-titlebar {
-        display: flex; align-items: center; gap: 8px;
-        background: #2f2d2a; padding: 10px 14px;
-        color: #c9c5bf; font-size: 0.85rem;
-        font-family: "SF Mono", Consolas, monospace;
-    }
-    .err-dot { width: 12px; height: 12px; border-radius: 50%; }
-    .err-dot.r { background: #ff5f57; }
-    .err-dot.y { background: #febc2e; }
-    .err-dot.g { background: #28c840; }
-    .err-body {
-        padding: 18px 16px;
-        font-family: "SF Mono", Consolas, monospace;
-        font-size: 0.9rem; line-height: 1.8; color: #e0e0e0;
-    }
-    .err-body .dim { color: #7a7772; }
-    .err-body .bad { color: #ff5544; }
-    .err-code {
-        color: #ff5544; font-weight: 700; font-size: 1.2rem;
-        letter-spacing: 0.5px; text-shadow: 0 0 10px rgba(255,85,68,0.45);
-        margin: 4px 0;
-    }
-    .err-cursor {
-        display: inline-block; width: 9px; height: 1.05em;
-        background: #e0e0e0; vertical-align: text-bottom;
-        animation: blink 1s steps(1) infinite;
-    }
-    @keyframes blink { 50% { opacity: 0; } }
-    .err-buttons { padding: 0 16px 16px; }
+        .mat-bar {
+            width: 14px;
+            border-radius: 3px;
+            overflow: hidden;
+            background: #35322e;
+            position: relative;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.6);
+        }
 
-    .chatbox::-webkit-scrollbar, .movelist::-webkit-scrollbar { width: 8px; }
-    .chatbox::-webkit-scrollbar-track, .movelist::-webkit-scrollbar-track { background: #262421; }
-    .chatbox::-webkit-scrollbar-thumb, .movelist::-webkit-scrollbar-thumb { background: #3a3835; border-radius: 4px; }
+        .mat-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #e8e4dc;
+            transition: height 0.35s ease;
+            height: 50%;
+        }
 
-    #fatalError {
-        display: none; position: fixed; inset: 0; background: #1b1917; z-index: 2000;
-        flex-direction: column; justify-content: center; align-items: center;
-        text-align: center; padding: 30px;
-    }
-    #fatalError h2 { color: #ff4444; margin-bottom: 15px; }
-    #fatalError p { color: #ccc; max-width: 520px; line-height: 1.5; }
+        .board-frame {
+            position: relative;
+            flex: 1;
+            aspect-ratio: 1;
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+        }
 
-    @media (max-width: 1000px) {
-        .container { grid-template-columns: 1fr; }
-        .right-panel { height: auto; max-height: none; }
-        .chatbox { height: 180px; }
-        .movelist { min-height: 140px; }
-    }
-</style>
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%;
+            height: 100%;
+            touch-action: none; /* не скроллить страницу во время drag */
+        }
+
+        .square {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        /* Цвета доски — со свотча, который ты присылал */
+        .square.light {
+            background: #e8e0b4;
+        }
+
+        .square.dark {
+            background: #b9884d;
+        }
+
+        /* Подсветка последнего хода / выбора — chess.com жёлтая */
+        .square.light.last-move,
+        .square.light.selected {
+            background: #f6f669;
+        }
+
+        .square.dark.last-move,
+        .square.dark.selected {
+            background: #baca44;
+        }
+
+        .square.hint {
+            box-shadow: inset 0 0 0 100px rgba(60, 120, 200, 0.55);
+        }
+
+        /* Точки возможных ходов и кольца взятий */
+        .square.possible-move::after {
+            content: '';
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            background: rgba(20, 20, 10, 0.25);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .square.possible-capture::after {
+            content: '';
+            position: absolute;
+            width: 92%;
+            height: 92%;
+            border: 5px solid rgba(20, 20, 10, 0.25);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* Координаты внутри клеток */
+        .coord {
+            position: absolute;
+            font-size: 0.75rem;
+            font-weight: 700;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .coord.rank {
+            top: 3px;
+            left: 4px;
+        }
+
+        .coord.file {
+            bottom: 2px;
+            right: 4px;
+        }
+
+        .square.light .coord {
+            color: #b9884d;
+        }
+
+        .square.dark .coord {
+            color: #e8e0b4;
+        }
+
+        /* Курсоры drag-and-drop */
+        .square.can-grab {
+            cursor: grab;
+        }
+
+        body.dragging,
+        body.dragging * {
+            cursor: grabbing !important;
+        }
+
+        body.dragging {
+            user-select: none;
+        }
+
+        /* ============================================================
+           4. СЛОЙ ФИГУР: постоянные элементы + плавные анимации
+        ============================================================ */
+        .piece-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .pc {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 12.5%;
+            height: 12.5%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+            will-change: transform;
+        }
+
+        .pc img,
+        .pc .piece-fallback {
+            width: 92%;
+            height: 92%;
+            object-fit: contain;
+            display: block;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+        }
+
+        .pc .piece-fallback {
+            width: auto;
+            height: auto;
+            font-size: min(50px, 9vw);
+            line-height: 1;
+        }
+
+        .pc .piece-fallback.w {
+            color: #f9f9f9;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+        }
+
+        .pc .piece-fallback.b {
+            color: #1f1f1f;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.3);
+        }
+
+        /* Исходная клетка во время перетаскивания */
+        .pc.drag-source {
+            opacity: 0.25;
+            transition: none;
+        }
+
+        /* Смерть фигуры (взятие, рассыпание decoy-короля) */
+        .pc.dying {
+            opacity: 0;
+        }
+
+        .pc.dying img,
+        .pc.dying .piece-fallback {
+            transform: scale(0.4);
+            opacity: 0.4;
+        }
+
+        /* Появление фигуры (кони Чингисхана и т.п.) */
+        .pc.spawn img,
+        .pc.spawn .piece-fallback {
+            transform: scale(0.2);
+            opacity: 0;
+        }
+
+        /* Плавающий клон фигуры под курсором при drag */
+        .drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            width: 70px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+        }
+
+        .drag-ghost img,
+        .drag-ghost .piece-fallback {
+            width: 95%;
+            height: 95%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .drag-ghost .piece-fallback {
+            width: auto;
+            height: auto;
+            font-size: 56px;
+            line-height: 1;
+        }
+
+        .drag-ghost .piece-fallback.w {
+            color: #f9f9f9;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+        }
+
+        .drag-ghost .piece-fallback.b {
+            color: #1f1f1f;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.3);
+        }
+
+        /* ============================================================
+           5. ОВЕРЛЕЙ КОНЦА ИГРЫ + КНОПКИ
+        ============================================================ */
+        .game-over-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.88);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        .game-over-overlay.active {
+            display: flex;
+        }
+
+        .game-over-overlay h2 {
+            color: #ff6b5e;
+            font-size: 1.6rem;
+            margin-bottom: 10px;
+        }
+
+        .game-over-overlay p {
+            color: #ccc;
+            margin-bottom: 18px;
+        }
+
+        .btn {
+            background: #3a3835;
+            border: none;
+            color: #e0e0e0;
+            padding: 9px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: background 0.15s;
+        }
+
+        .btn:hover {
+            background: #4a4844;
+        }
+
+        .btn-primary {
+            background: #81b64c;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #6fa03d;
+        }
+
+        /* ============================================================
+           6. ПРАВАЯ ПАНЕЛЬ: чат, статусбар, список ходов, кнопки
+        ============================================================ */
+        .right-panel {
+            background: #262421;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            height: calc(100vh - 32px);
+            min-height: 620px;
+            max-height: 860px;
+        }
+
+        .rp-header {
+            background: #2f2d2a;
+            padding: 12px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: #f0f0f0;
+        }
+
+        .chatbox {
+            height: 200px;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #262421;
+        }
+
+        .msg-row {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .msg-row .bot-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 6px;
+            object-fit: cover;
+            background: #3a3835;
+            flex-shrink: 0;
+        }
+
+        .msg-col {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 85%;
+        }
+
+        .bubble {
+            background: #f5f5f5;
+            color: #2b2b2b;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.93rem;
+            line-height: 1.4;
+            position: relative;
+            animation: pop 0.25s ease;
+            word-break: break-word;
+        }
+
+        .bubble::before {
+            content: '';
+            position: absolute;
+            left: -7px;
+            top: 14px;
+            border: 7px solid transparent;
+            border-right-color: #f5f5f5;
+            border-left: 0;
+        }
+
+        @keyframes pop {
+            from {
+                opacity: 0;
+                transform: translateY(8px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .statusbar {
+            background: #2f2d2a;
+            border-top: 1px solid #3a3835;
+            border-bottom: 1px solid #3a3835;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            color: #c9c5bf;
+        }
+
+        .statusbar .spacer {
+            flex: 1;
+        }
+
+        .statusbar .icon-btn svg {
+            width: 17px;
+            height: 17px;
+        }
+
+        .statusbar .icon-btn {
+            padding: 4px;
+        }
+
+        .btn-live {
+            background: #81b64c;
+            color: #fff;
+            border: none;
+            padding: 3px 10px;
+            border-radius: 5px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            display: none;
+        }
+
+        .btn-live.visible {
+            display: inline-block;
+        }
+
+        .movelist {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 6px;
+            font-size: 0.93rem;
+            background: #262421;
+        }
+
+        .move-row {
+            display: grid;
+            grid-template-columns: 40px 1fr 1fr;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .move-row:nth-child(odd) {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .move-row .num {
+            color: #8a8681;
+        }
+
+        .move-cell {
+            padding: 3px 10px;
+            border-radius: 4px;
+            color: #e6e2dc;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .move-cell:hover {
+            background: #3a3835;
+        }
+
+        .move-cell.current {
+            background: #4a4844;
+            color: #fff;
+        }
+
+        .move-cell.viewed {
+            background: #81b64c;
+            color: #fff;
+        }
+
+        .move-cell.joke {
+            color: #ff9d94;
+        }
+
+        .move-cell.empty {
+            cursor: default;
+        }
+
+        .move-cell.empty:hover {
+            background: transparent;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            padding: 12px;
+            background: #262421;
+        }
+
+        .action-btn {
+            background: #3a3835;
+            border: none;
+            border-radius: 8px;
+            color: #c9c5bf;
+            padding: 13px 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .action-btn:hover {
+            background: #4a4844;
+            color: #fff;
+        }
+
+        .action-btn svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        .actions-small {
+            display: flex;
+            gap: 6px;
+            padding: 0 12px 12px;
+            background: #262421;
+        }
+
+        /* ============================================================
+           7. МОДАЛКИ (общие стили)
+        ============================================================ */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #262421;
+            padding: 26px;
+            border-radius: 10px;
+            width: 92%;
+            max-width: 460px;
+            border: 1px solid #3a3835;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 18px;
+            color: #81b64c;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa69f;
+            font-size: 0.88rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 9px 10px;
+            border-radius: 6px;
+            border: 1px solid #3a3835;
+            background: #1b1917;
+            color: #f0f0f0;
+            font-size: 0.95rem;
+        }
+
+        .form-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+        }
+
+        .fen-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .fen-row input {
+            flex: 1;
+            font-family: monospace;
+            font-size: 0.8rem;
+        }
+
+        .fen-row button {
+            flex-shrink: 0;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+        }
+
+        /* Красное мигание поля FEN при ошибке (вместо System-сообщений) */
+        @keyframes flashBad {
+            0%, 100% {
+                border-color: #3a3835;
+                box-shadow: none;
+            }
+            50% {
+                border-color: #ff5544;
+                box-shadow: 0 0 10px rgba(255, 85, 68, 0.6);
+            }
+        }
+
+        .flash-bad {
+            animation: flashBad 0.45s ease 2;
+        }
+
+        .avatar-import-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .avatar-import-row img {
+            width: 56px;
+            height: 56px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #3a3835;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .modal-buttons button {
+            flex: 1;
+        }
+
+        /* ============================================================
+           8. МОДАЛКА ВЫБОРА СТОРОНЫ И ВРЕМЕНИ
+        ============================================================ */
+        .side-modal-content {
+            max-width: 540px;
+        }
+
+        .side-hint {
+            color: #aaa69f;
+            font-size: 0.9rem;
+            margin-bottom: 16px;
+            line-height: 1.4;
+        }
+
+        .side-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .side-tile {
+            background: #3a3835;
+            border: 2px solid transparent;
+            border-radius: 10px;
+            padding: 20px 10px;
+            cursor: pointer;
+            text-align: center;
+            color: #eee;
+            font-weight: 700;
+            font-size: 1rem;
+            transition: all 0.15s;
+        }
+
+        .side-tile:hover {
+            background: #4a4844;
+            transform: translateY(-3px);
+            border-color: #81b64c;
+        }
+
+        .side-tile .glyph {
+            font-size: 46px;
+            display: block;
+            margin-bottom: 10px;
+            line-height: 1;
+        }
+
+        .side-tile.white .glyph {
+            color: #fff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .side-tile.black .glyph {
+            color: #141414;
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.35);
+        }
+
+        .side-current {
+            margin-top: 14px;
+            font-size: 0.85rem;
+            color: #8a8681;
+            text-align: center;
+        }
+
+        /* ============================================================
+           9. МОДАЛКА ПРЕВРАЩЕНИЯ ПЕШКИ
+        ============================================================ */
+        .promo-options {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .promo-tile {
+            background: #3a3835;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            padding: 16px 8px;
+            cursor: pointer;
+            text-align: center;
+            color: #eee;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.15s;
+        }
+
+        .promo-tile:hover {
+            background: #4a4844;
+            border-color: #81b64c;
+            transform: translateY(-2px);
+        }
+
+        .promo-tile .glyph {
+            font-size: 36px;
+            display: block;
+            margin-bottom: 6px;
+            line-height: 1;
+        }
+
+        /* ============================================================
+           10. ТУМБЛЕР LEGAL-PLAY (всегда отказывает)
+        ============================================================ */
+        .switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .switch-row label {
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .switch {
+            position: relative;
+            width: 46px;
+            height: 24px;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            position: absolute;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: #3a3835;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            top: 3px;
+            background: #c9c5bf;
+            border-radius: 50%;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .switch input:checked + .slider {
+            background: #81b64c;
+        }
+
+        .switch input:checked + .slider::before {
+            transform: translateX(22px);
+            background: #fff;
+        }
+
+        .switch.deny {
+            animation: denyShake 0.4s ease;
+        }
+
+        @keyframes denyShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-4px); }
+            40% { transform: translateX(4px); }
+            60% { transform: translateX(-3px); }
+            80% { transform: translateX(3px); }
+        }
+
+        /* ============================================================
+           11. ТЕРМИНАЛЬНОЕ ОКНО access_denied
+        ============================================================ */
+        .err-modal-content {
+            max-width: 540px;
+            padding: 0;
+            overflow: hidden;
+            background: #101010;
+            border: 1px solid #3a3835;
+        }
+
+        .err-titlebar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #2f2d2a;
+            padding: 10px 14px;
+            color: #c9c5bf;
+            font-size: 0.85rem;
+            font-family: "SF Mono", Consolas, monospace;
+        }
+
+        .err-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .err-dot.r { background: #ff5f57; }
+        .err-dot.y { background: #febc2e; }
+        .err-dot.g { background: #28c840; }
+
+        .err-body {
+            padding: 18px 16px;
+            font-family: "SF Mono", Consolas, monospace;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            color: #e0e0e0;
+        }
+
+        .err-body .dim {
+            color: #7a7772;
+        }
+
+        .err-body .bad {
+            color: #ff5544;
+        }
+
+        .err-code {
+            color: #ff5544;
+            font-weight: 700;
+            font-size: 1.2rem;
+            letter-spacing: 0.5px;
+            text-shadow: 0 0 10px rgba(255, 85, 68, 0.45);
+            margin: 4px 0;
+        }
+
+        .err-cursor {
+            display: inline-block;
+            width: 9px;
+            height: 1.05em;
+            background: #e0e0e0;
+            vertical-align: text-bottom;
+            animation: blink 1s steps(1) infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        .err-buttons {
+            padding: 0 16px 16px;
+        }
+
+        /* ============================================================
+           12. СКРОЛЛБАРЫ, FATAL-ЭКРАН, АДАПТИВ
+        ============================================================ */
+        .chatbox::-webkit-scrollbar,
+        .movelist::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chatbox::-webkit-scrollbar-track,
+        .movelist::-webkit-scrollbar-track {
+            background: #262421;
+        }
+
+        .chatbox::-webkit-scrollbar-thumb,
+        .movelist::-webkit-scrollbar-thumb {
+            background: #3a3835;
+            border-radius: 4px;
+        }
+
+        #fatalError {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #1b1917;
+            z-index: 2000;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 30px;
+        }
+
+        #fatalError h2 {
+            color: #ff4444;
+            margin-bottom: 15px;
+        }
+
+        #fatalError p {
+            color: #ccc;
+            max-width: 520px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 1000px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .right-panel {
+                height: auto;
+                max-height: none;
+            }
+
+            .chatbox {
+                height: 180px;
+            }
+
+            .movelist {
+                min-height: 140px;
+            }
+        }
+    </style>
 </head>
 <body>
 
+<!-- Экран фатальной ошибки (вместо белого экрана) -->
 <div id="fatalError">
     <h2 data-i18n="fatal_title">💀 Something went wrong</h2>
     <p id="fatalErrorText"></p>
 </div>
 
 <div class="container">
+    <!-- ================= ЛЕВАЯ КОЛОНКА ================= -->
     <div class="left-panel">
+
+        <!-- Панель игрока -->
         <div class="playerbar" id="playerBar" style="order:1;">
             <img id="playerAvatar" class="avatar" alt="you"
                  src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 fill=%22%233a3835%22/%3E%3Ctext y=%22.9em%22 font-size=%2270%22 x=%2215%22%3E👤%3C/text%3E%3C/svg%3E">
@@ -447,6 +1203,7 @@
             </button>
         </div>
 
+        <!-- Доска + материальная полоса -->
         <div class="board-row">
             <div class="mat-bar"><div class="mat-fill" id="matFill"></div></div>
             <div class="board-frame" id="boardFrame">
@@ -460,6 +1217,7 @@
             </div>
         </div>
 
+        <!-- Панель бота (флаг: 🎏) -->
         <div class="playerbar" id="botBar" style="order:3;">
             <img id="botAvatar" class="avatar" alt="C_ckfish" src="cockfish.png"
                  onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 fill=%22%23e8e0b4%22/%3E%3Ctext y=%22.9em%22 font-size=%2270%22 x=%2210%22%3E🐟%3C/text%3E%3C/svg%3E'">
@@ -477,6 +1235,7 @@
         </div>
     </div>
 
+    <!-- ================= ПРАВАЯ ПАНЕЛЬ ================= -->
     <div class="right-panel">
         <div class="rp-header" data-i18n="rp_header">🤖 Bots</div>
         <div class="chatbox" id="chatbox"></div>
@@ -527,6 +1286,7 @@
     </div>
 </div>
 
+<!-- ================= МОДАЛКА ПРЕВРАЩЕНИЯ ПЕШКИ ================= -->
 <div class="modal" id="promoModal">
     <div class="modal-content">
         <h2 data-i18n="promo_title">🎯 Pawn promotion</h2>
@@ -538,6 +1298,7 @@
     </div>
 </div>
 
+<!-- ================= МОДАЛКА ВЫБОРА СТОРОНЫ И ВРЕМЕНИ ================= -->
 <div class="modal" id="sideModal">
     <div class="modal-content side-modal-content">
         <h2 data-i18n="side_title">🎮 Game vs C_ckfish</h2>
@@ -564,12 +1325,19 @@
     </div>
 </div>
 
+<!-- ================= МОДАЛКА НАСТРОЕК ================= -->
 <div class="modal" id="settingsModal">
     <div class="modal-content">
         <h2 data-i18n="set_title">⚙️ Settings</h2>
 
-        <div class="form-group"><label data-i18n="set_name">Name</label><input type="text" id="settingName" value="Guest"></div>
-        <div class="form-group"><label data-i18n="set_elo">ELO</label><input type="text" id="settingElo" value="1200"></div>
+        <div class="form-group">
+            <label data-i18n="set_name">Name</label>
+            <input type="text" id="settingName" value="Guest">
+        </div>
+        <div class="form-group">
+            <label data-i18n="set_elo">ELO</label>
+            <input type="text" id="settingElo" value="1200">
+        </div>
 
         <div class="form-group">
             <label data-i18n="set_avatar_file">Avatar (import file)</label>
@@ -578,9 +1346,15 @@
                 <input type="file" id="avatarFile" accept="image/*" style="padding:6px;">
             </div>
         </div>
-        <div class="form-group"><label data-i18n="set_avatar_url">...or avatar URL</label><input type="text" id="settingAvatar" placeholder="https://... or cockfish.png"></div>
+        <div class="form-group">
+            <label data-i18n="set_avatar_url">...or avatar URL</label>
+            <input type="text" id="settingAvatar" placeholder="https://... or cockfish.png">
+        </div>
 
-        <div class="form-group"><label data-i18n="set_flag">Flag (all countries)</label><select id="settingFlag"></select></div>
+        <div class="form-group">
+            <label data-i18n="set_flag">Flag (all countries)</label>
+            <select id="settingFlag"></select>
+        </div>
 
         <div class="form-group">
             <label data-i18n="set_side">Play as</label>
@@ -620,7 +1394,8 @@
 
         <div class="form-group">
             <label style="display:flex;align-items:center;cursor:pointer;">
-                <input type="checkbox" id="settingAutoPromote"> <span data-i18n="set_autopromo">Auto-promote pawn to queen</span>
+                <input type="checkbox" id="settingAutoPromote">
+                <span data-i18n="set_autopromo">Auto-promote pawn to queen</span>
             </label>
         </div>
 
@@ -654,10 +1429,13 @@
     </div>
 </div>
 
+<!-- ================= ОКНО access_denied ================= -->
 <div class="modal" id="errModal">
     <div class="modal-content err-modal-content">
         <div class="err-titlebar">
-            <span class="err-dot r"></span><span class="err-dot y"></span><span class="err-dot g"></span>
+            <span class="err-dot r"></span>
+            <span class="err-dot y"></span>
+            <span class="err-dot g"></span>
             <span data-i18n="err_win_title">stockfish19_bridge — connection</span>
         </div>
         <div class="err-body">
@@ -676,16 +1454,22 @@
 
 <script>
 /* ================================================================
-   0. WHITE-SCREEN INSURANCE
+   СЕКЦИЯ 0. СТРАХОВКА ОТ БЕЛОГО ЭКРАНА
+   Любая необработанная JS-ошибка показывает понятный оверлей,
+   а не пустую страницу.
 ================================================================ */
-window.addEventListener('error', function (e) { showFatal(t('err_js') + e.message); });
+window.addEventListener('error', function (e) {
+    showFatal(t('err_js') + e.message);
+});
+
 function showFatal(msg) {
     document.getElementById('fatalError').style.display = 'flex';
     document.getElementById('fatalErrorText').textContent = msg;
 }
 
 /* ================================================================
-   1. I18N
+   СЕКЦИЯ 1. ЛОКАЛИЗАЦИЯ (EN по умолчанию + RU)
+   Все строки интерфейса и реплики бота живут здесь.
 ================================================================ */
 var LANG = localStorage.getItem('chess_lang') || 'en';
 
@@ -695,6 +1479,7 @@ var I18N = {
         fatal_title: "💀 Something went wrong",
         err_js: "JS error: ",
         err_chessjs: "Failed to load chess.js from any CDN. Check your internet and reload.",
+
         settings_title: "Settings",
         bot_meta: "Illegal openings allowed by regulations",
         newgame_btn: "🎮 New game (choose side)",
@@ -709,30 +1494,57 @@ var I18N = {
         title_sound: "Sound",
         title_lang: "Language",
         title_download: "Download PGN",
+
         promo_title: "🎯 Pawn promotion",
         promo_hint: "Choose a piece:",
-        promo_q: "Queen", promo_r: "Rook", promo_b: "Bishop", promo_n: "Knight",
+        promo_q: "Queen",
+        promo_r: "Rook",
+        promo_b: "Bishop",
+        promo_n: "Knight",
         cancel: "Cancel",
         save: "Save",
+
         side_title: "🎮 Game vs C_ckfish",
         side_hint: "Pick a side and a time control. C_ckfish takes the opposite side — and whichever rules he feels like.",
         side_time: "Time control",
-        time_1: "1 min (bullet)", time_3: "3 min (blitz)", time_5: "5 min (blitz)", time_10: "10 min (rapid)", time_inf: "∞ no clock",
-        side_white: "White", side_random: "Random", side_black: "Black",
+        time_1: "1 min (bullet)",
+        time_3: "3 min (blitz)",
+        time_5: "5 min (blitz)",
+        time_10: "10 min (rapid)",
+        time_inf: "∞ no clock",
+        side_white: "White",
+        side_random: "Random",
+        side_black: "Black",
         side_current: "You currently play: %1",
         side_keep: "Keep current side",
+
         set_title: "⚙️ Settings",
-        set_name: "Name", set_elo: "ELO",
+        set_name: "Name",
+        set_elo: "ELO",
         set_avatar_file: "Avatar (import file)",
         set_avatar_url: "...or avatar URL",
         set_flag: "Flag (all countries)",
-        set_side: "Play as", set_side_b: "⬛ Black", set_side_w: "⬜ White",
+        set_side: "Play as",
+        set_side_b: "⬛ Black",
+        set_side_w: "⬜ White",
         set_sound_theme: "Sound theme (original chess.com packs)",
-        st_default: "Default (classic)", st_marble: "Marble", st_metal: "Metal", st_nature: "Nature",
-        st_space: "Space", st_silly: "Silly", st_lolz: "Lolz", st_beat: "Beat", st_newspaper: "Newspaper",
+        st_default: "Default (classic)",
+        st_marble: "Marble",
+        st_metal: "Metal",
+        st_nature: "Nature",
+        st_space: "Space",
+        st_silly: "Silly",
+        st_lolz: "Lolz",
+        st_beat: "Beat",
+        st_newspaper: "Newspaper",
         set_piece_theme: "Piece theme",
-        pt_cburnett: "CBurnett (lichess classic)", pt_alpha: "Alpha", pt_cardinal: "Cardinal", pt_merida: "Merida",
-        pt_staunty: "Staunty", pt_california: "California", pt_pixel: "Pixel (retro)",
+        pt_cburnett: "CBurnett (lichess classic)",
+        pt_alpha: "Alpha",
+        pt_cardinal: "Cardinal",
+        pt_merida: "Merida",
+        pt_staunty: "Staunty",
+        pt_california: "California",
+        pt_pixel: "Pixel (retro)",
         set_autopromo: "Auto-promote pawn to queen",
         set_legal: "Force C_ckfish to play legally (Stockfish 19)",
         err_win_title: "stockfish19_bridge — connection",
@@ -741,9 +1553,14 @@ var I18N = {
         err_flavor2: "Still denied. The Elo of C_ck cannot be bound by rules.",
         bot_legal_deny: "Legal play? access_denied, obviously. My chaos is certified.",
         bot_legal_deny3: "You keep clicking. I keep denying. This is our bond now.",
-        set_fen: "Position (FEN)", set_fen_ph: "paste FEN...", set_fen_load: "Load", set_fen_copy: "Copy",
+        set_fen: "Position (FEN)",
+        set_fen_ph: "paste FEN...",
+        set_fen_load: "Load",
+        set_fen_copy: "Copy",
         set_reset_stats: "🗑 Reset stats",
+
         stats_line: "vs C_ckfish: %1W / %2L / %3D",
+
         open_start: "Starting position",
         open_custom: "Custom position",
         open_kings_pawn: "King's Pawn Opening",
@@ -759,10 +1576,12 @@ var I18N = {
         open_pidr: "Decoy King Opening I",
         open_instant: "Instant Win Opening",
         open_friendly: "Friendly Fire Opening",
+
         jmove_genghis: "♞×8 Genghis!",
         jmove_pidr: "♔⇄♟ Decoy I",
         jmove_instant: "♛x♔ INSTANT!",
         jmove_friendly: "♕(yours)x♔ FIRE!",
+
         bot_newgame_w: "New game! You play White, you're at the bottom. Fair enough.",
         bot_newgame_b: "New game! You play Black. Like the legendary screenshot.",
         taunt_1: "I think this is genius.",
@@ -776,6 +1595,7 @@ var I18N = {
         bot_undo_ok: "Fine, took it back. But I remembered.",
         bot_hint: "A hint? Seriously? Fine, look at the highlight.",
         bot_resign: "The flag fell! Classic. GG.",
+
         sys_genghis: "🔥 GENGHIS KHAN OPENING! I deployed 8 knights on rank %1!",
         bot_genghis: "My horses trample your lands. Fear me.",
         sys_pidr: "👑 DECOY KING OPENING I! The fake king crumbled — my real king is the ex-pawn on %1!",
@@ -784,6 +1604,7 @@ var I18N = {
         bot_instant: "GG EZ. King? What king?",
         sys_friendly: "💥 FRIENDLY FIRE OPENING! YOUR queen switched to my side and ate your king!",
         bot_friendly: "Your pieces work for me now 😈",
+
         end_player_mate: "Checkmate! You beat C_ckfish by the rules!",
         end_draw_stalemate: "Stalemate. A draw with the legend is already an achievement.",
         end_bot_mate: "Checkmate! C_ckfish won by the rules!",
@@ -798,11 +1619,13 @@ var I18N = {
         end_time_bot: "C_ckfish's time is out! He forgot about the clock. You win!",
         end_sub: "Series score: %1W / %2L / %3D. The Elo of C_ck is no joke."
     },
+
     ru: {
         app_title: "C_ckfish Chess — сыграй с легендой",
         fatal_title: "💀 Что-то пошло не так",
         err_js: "Ошибка JS: ",
         err_chessjs: "Не удалось загрузить chess.js ни с одного CDN. Проверь интернет и обнови страницу.",
+
         settings_title: "Настройки",
         bot_meta: "Нелегальные дебюты разрешены регламентом",
         newgame_btn: "🎮 Новая игра (выбор стороны)",
@@ -817,30 +1640,57 @@ var I18N = {
         title_sound: "Звук",
         title_lang: "Язык",
         title_download: "Скачать PGN",
+
         promo_title: "🎯 Превращение пешки",
         promo_hint: "Выбери фигуру:",
-        promo_q: "Ферзь", promo_r: "Ладья", promo_b: "Слон", promo_n: "Конь",
+        promo_q: "Ферзь",
+        promo_r: "Ладья",
+        promo_b: "Слон",
+        promo_n: "Конь",
         cancel: "Отмена",
         save: "Сохранить",
+
         side_title: "🎮 Игра против C_ckfish",
         side_hint: "Выбери сторону и контроль времени. C_ckfish заберёт противоположную сторону и все правила, какие захочет.",
         side_time: "Контроль времени",
-        time_1: "1 мин (bullet)", time_3: "3 мин (blitz)", time_5: "5 мин (blitz)", time_10: "10 мин (rapid)", time_inf: "∞ без часов",
-        side_white: "Белые", side_random: "Случайно", side_black: "Чёрные",
+        time_1: "1 мин (bullet)",
+        time_3: "3 мин (blitz)",
+        time_5: "5 мин (blitz)",
+        time_10: "10 мин (rapid)",
+        time_inf: "∞ без часов",
+        side_white: "Белые",
+        side_random: "Случайно",
+        side_black: "Чёрные",
         side_current: "Сейчас ты играешь за: %1",
         side_keep: "Оставить текущую сторону",
+
         set_title: "⚙️ Настройки",
-        set_name: "Имя", set_elo: "ELO",
+        set_name: "Имя",
+        set_elo: "ELO",
         set_avatar_file: "Аватарка (импорт файла)",
         set_avatar_url: "...или ссылка на аватарку",
         set_flag: "Флаг (все страны мира)",
-        set_side: "Играть за", set_side_b: "⬛ Чёрных", set_side_w: "⬜ Белых",
+        set_side: "Играть за",
+        set_side_b: "⬛ Чёрных",
+        set_side_w: "⬜ Белых",
         set_sound_theme: "Тема звуков (оригинальные паки chess.com)",
-        st_default: "Default (классика)", st_marble: "Marble (мрамор)", st_metal: "Metal (металл)", st_nature: "Nature (природа)",
-        st_space: "Space (космос)", st_silly: "Silly (смешной)", st_lolz: "Lolz", st_beat: "Beat", st_newspaper: "Newspaper (газета)",
+        st_default: "Default (классика)",
+        st_marble: "Marble (мрамор)",
+        st_metal: "Metal (металл)",
+        st_nature: "Nature (природа)",
+        st_space: "Space (космос)",
+        st_silly: "Silly (смешной)",
+        st_lolz: "Lolz",
+        st_beat: "Beat",
+        st_newspaper: "Newspaper (газета)",
         set_piece_theme: "Тема фигур",
-        pt_cburnett: "CBurnett (классика lichess)", pt_alpha: "Alpha", pt_cardinal: "Cardinal", pt_merida: "Merida",
-        pt_staunty: "Staunty", pt_california: "California", pt_pixel: "Pixel (ретро)",
+        pt_cburnett: "CBurnett (классика lichess)",
+        pt_alpha: "Alpha",
+        pt_cardinal: "Cardinal",
+        pt_merida: "Merida",
+        pt_staunty: "Staunty",
+        pt_california: "California",
+        pt_pixel: "Pixel (ретро)",
         set_autopromo: "Автоматически превращать пешку в ферзя",
         set_legal: "Заставить C_ckfish играть легально (Stockfish 19)",
         err_win_title: "stockfish19_bridge — подключение",
@@ -849,9 +1699,14 @@ var I18N = {
         err_flavor2: "Всё ещё отказ. Elo C_ck нельзя ограничить правилами.",
         bot_legal_deny: "Легальная игра? access_denied, очевидно. Мой хаос сертифицирован.",
         bot_legal_deny3: "Ты продолжаешь кликать. Я продолжаю отказывать. Это уже наша связь.",
-        set_fen: "Позиция (FEN)", set_fen_ph: "вставь FEN...", set_fen_load: "Загрузить", set_fen_copy: "Копировать",
+        set_fen: "Позиция (FEN)",
+        set_fen_ph: "вставь FEN...",
+        set_fen_load: "Загрузить",
+        set_fen_copy: "Копировать",
         set_reset_stats: "🗑 Сбросить статистику",
+
         stats_line: "vs C_ckfish: %1В / %2П / %3Н",
+
         open_start: "Начальная позиция",
         open_custom: "Своя позиция",
         open_kings_pawn: "Дебют королевской пешки",
@@ -867,10 +1722,12 @@ var I18N = {
         open_pidr: "Дебют Пидра I",
         open_instant: "Дебют Мгновенной Победы",
         open_friendly: "Дебют Огня по Своим",
+
         jmove_genghis: "♞×8 Чингисхан!",
         jmove_pidr: "♔⇄♟ Пидр I",
         jmove_instant: "♛x♔ МГНОВЕННО!",
         jmove_friendly: "♕(твоя)x♔ ОГОНЬ!",
+
         bot_newgame_w: "Новая игра! Ты играешь белыми, ты снизу. Всё честно.",
         bot_newgame_b: "Новая игра! Ты играешь чёрными. Как на скриншоте из легенд.",
         taunt_1: "Думаю, это гениально.",
@@ -884,6 +1741,7 @@ var I18N = {
         bot_undo_ok: "Ладно, отменил. Но я запомнил.",
         bot_hint: "Подсказка? Серьёзно? Ладно, смотри подсветку.",
         bot_resign: "Флаг упал! Классика. GG.",
+
         sys_genghis: "🔥 ДЕБЮТ ЧИНГИСХАНА! Я выставил 8 коней на %1-ю линию!",
         bot_genghis: "Мои кони топчут твои земли. Бойся.",
         sys_pidr: "👑 ДЕБЮТ ПИДРА I! Подставной король рассыпался — настоящий это бывшая пешка на %1!",
@@ -892,6 +1750,7 @@ var I18N = {
         bot_instant: "GG EZ. Король? Какой король?",
         sys_friendly: "💥 ДЕБЮТ ОГНЯ ПО СВОИМ! ТВОЙ ферзь перешёл на мою сторону и съел твоего короля!",
         bot_friendly: "Твои фигуры работают на меня 😈",
+
         end_player_mate: "Мат! Ты победил C_ckfish по правилам!",
         end_draw_stalemate: "Пат. Ничья с легендой — уже достижение.",
         end_bot_mate: "Мат! C_ckfish победил по правилам!",
@@ -908,6 +1767,7 @@ var I18N = {
     }
 };
 
+/* Перевод строки по ключу с подстановкой %1, %2, %3 */
 function t(key, params) {
     var s = (I18N[LANG] && I18N[LANG][key]) || I18N.en[key] || key;
     if (params) {
@@ -919,51 +1779,72 @@ function t(key, params) {
 }
 
 /* ================================================================
-   2. GLOBAL STATE
+   СЕКЦИЯ 2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ ИГРЫ
 ================================================================ */
-var game = null;
-var selectedSquare = null, possibleMoves = [];
-var playerColor = 'b', botColor = 'w';
-var manualFlip = false, currentFlipped = null;
-var isGameOver = false;
-var lastMove = null, hintSquares = [];
-var botMoveNumber = 0;
-var hist = [];
-var viewIndex = null;
-var undoStack = [];
-var openingKey = 'open_start';
-var pendingAvatar = null, gameStarted = false, pendingPromotion = null;
-var gameId = 0;
-var lastEnd = null;
-var legalAttempts = 0;
+var game = null;                    // экземпляр chess.js
+var selectedSquare = null;          // клетка с выбранной фигурой
+var possibleMoves = [];             // куда можно пойти с выбранной
+var playerColor = 'b';              // цвет человека
+var botColor = 'w';                 // цвет C_ckfish
+var manualFlip = false;             // ручное вращение доски
+var currentFlipped = null;          // кэш ориентации для перестройки клеток
+var isGameOver = false;             // партия окончена
+var lastMove = null;                // {from,to} для подсветки
+var hintSquares = [];               // подсветка подсказки
+var botMoveNumber = 0;              // счётчик ходов бота (не зависит от history chess.js)
+var hist = [];                      // история позиций для просмотра ходов
+var viewIndex = null;               // индекс просматриваемой позиции (null = живая партия)
+var undoStack = [];                 // снимки для отмены хода
+var openingKey = 'open_start';      // ключ названия дебюта в словаре
+var pendingAvatar = null;           // аватарка из файла до сохранения
+var gameStarted = false;            // была ли уже стартовая партия
+var pendingPromotion = null;        // {from,to} ожидающее выбора фигуры превращения
+var gameId = 0;                     // токен против "призрачных" таймаутов бота
+var lastEnd = null;                 // {key,params} конца игры для перепереводa
+var legalAttempts = 0;              // сколько раз пытались сделать C_ckfish легальным
 
+/* Часы */
 var gameTimeSec = parseInt(localStorage.getItem('chess_time') || '300', 10);
 var clockOn = gameTimeSec > 0;
 var times = { w: gameTimeSec * 1000, b: gameTimeSec * 1000 };
 
+/* Статистика серии */
 var STATS = loadStats();
 
+/* Темы и предпочтения */
 var soundOn = localStorage.getItem('chess_sound') !== '0';
 var autoPromote = localStorage.getItem('chess_auto_promote') === '1';
 var soundTheme = localStorage.getItem('chess_sound_theme') || 'default';
 var pieceTheme = localStorage.getItem('chess_piece_theme') || 'cburnett';
 
-var squaresEls = {}, pieceEls = {};
+/* Кэши DOM-элементов доски */
+var squaresEls = {};                // squareName -> div.square
+var pieceEls = {};                  // squareName -> div.pc (постоянный элемент фигуры)
 
+/* Ценности фигур для материал-бара */
 var PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 var START_COUNTS = { p: 8, n: 2, b: 2, r: 2, q: 1 };
 
+/* Юникод-фолбэк фигур, если все CDN картинок недоступны */
 var UNICODE_PIECES = {
     w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
     b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 };
 
+/* Соответствие SAN первых ходов названиям дебютов */
 var OPENING_MAP = {
-    'e4': 'open_kings_pawn', 'd4': 'open_queens_pawn', 'c4': 'open_english',
-    'Nf3': 'open_reti', 'e5': 'open_open_game', 'c5': 'open_sicilian',
-    'e6': 'open_french', 'c6': 'open_caro', 'd5': 'open_closed'
+    'e4': 'open_kings_pawn',
+    'd4': 'open_queens_pawn',
+    'c4': 'open_english',
+    'Nf3': 'open_reti',
+    'e5': 'open_open_game',
+    'c5': 'open_sicilian',
+    'e6': 'open_french',
+    'c6': 'open_caro',
+    'd5': 'open_closed'
 };
 
+/* Источники картинок фигур: тема lichess → зеркало → chess.com neo */
 function pieceSources(color, type) {
     var T = type.toUpperCase();
     return [
@@ -974,19 +1855,127 @@ function pieceSources(color, type) {
 }
 
 /* ================================================================
-   3. FLAGS
+   СЕКЦИЯ 3. ФЛАГИ ВСЕХ СТРАН МИРА (lipis/flag-icons на GitHub)
+   Формат записи: код:русское имя:английское имя
 ================================================================ */
-var FLAG_DATA = 'world:Карта мира:World map,pirate:Пиратский:Pirate,af:Афганистан:Afghanistan,ax:Аланды:Åland Islands,al:Албания:Albania,dz:Алжир:Algeria,as:Амер.Самоа:American Samoa,ad:Андорра:Andorra,ao:Ангола:Angola,ai:Ангилья:Anguilla,aq:Антарктида:Antarctica,ag:Антигуа:Antigua & Barbuda,ar:Аргентина:Argentina,am:Армения:Armenia,aw:Аруба:Aruba,au:Австралия:Australia,at:Австрия:Austria,az:Азербайджан:Azerbaijan,bs:Багамы:Bahamas,bh:Бахрейн:Bahrain,bd:Бангладеш:Bangladesh,bb:Барбадос:Barbados,by:Беларусь:Belarus,be:Бельгия:Belgium,bz:Белиз:Belize,bj:Бенин:Benin,bm:Бермуды:Bermuda,bt:Бутан:Bhutan,bo:Боливия:Bolivia,bq:Бонэйр:Bonaire,ba:Босния:Bosnia & Herzegovina,bw:Ботсвана:Botswana,bv:о.Буве:Bouvet Island,br:Бразилия:Brazil,io:Брит.Инд.ок.:British Indian Ocean Terr.,bn:Бруней:Brunei,bg:Болгария:Bulgaria,bf:Буркина-Фасо:Burkina Faso,bi:Бурунди:Burundi,cv:Кабо-Верде:Cape Verde,kh:Камбоджа:Cambodia,cm:Камерун:Cameroon,ca:Канада:Canada,ky:Кайманы:Cayman Islands,cf:ЦАР:Central African Rep.,td:Чад:Chad,cl:Чили:Chile,cn:Китай:China,cx:о.Рождества:Christmas Island,cc:Кокос.о-ва:Cocos Islands,co:Колумбия:Colombia,km:Коморы:Comoros,cg:Конго:Congo,cd:ДР Конго:DR Congo,ck:о-ва Кука:Cook Islands,cr:Коста-Рика:Costa Rica,ci:Кот-д’Ивуар:Côte d’Ivoire,hr:Хорватия:Croatia,cu:Куба:Cuba,cw:Кюрасао:Curaçao,cy:Кипр:Cyprus,cz:Чехия:Czechia,dk:Дания:Denmark,dj:Джибути:Djibouti,dm:Доминика:Dominica,do:Доминикана:Dominican Rep.,ec:Эквадор:Ecuador,eg:Египет:Egypt,sv:Сальвадор:El Salvador,gq:Экв.Гвинея:Equatorial Guinea,er:Эритрея:Eritrea,ee:Эстония:Estonia,sz:Эсватини:Eswatini,et:Эфиопия:Ethiopia,fk:Фолкленды:Falkland Islands,fo:Фареры:Faroe Islands,fj:Фиджи:Fiji,fi:Финляндия:Finland,fr:Франция:France,gf:Фр.Гвиана:French Guiana,pf:Фр.Полинезия:French Polynesia,tf:Фр.Юж.тер.:French Southern Terr.,ga:Габон:Gabon,gm:Гамбия:Gambia,ge:Грузия:Georgia,de:Германия:Germany,gh:Гана:Ghana,gi:Гибралтар:Gibraltar,gr:Греция:Greece,gl:Гренландия:Greenland,gd:Гренада:Grenada,gp:Гваделупа:Guadeloupe,gu:Гуам:Guam,gt:Гватемала:Guatemala,gg:Гернси:Guernsey,gn:Гвинея:Guinea,gw:Гвинея-Бисау:Guinea-Bissau,gy:Гайана:Guyana,ht:Гаити:Haiti,hm:о-ва Херд:Heard & McDonald Is.,va:Ватикан:Vatican City,hn:Гондурас:Honduras,hk:Гонконг:Hong Kong,hu:Венгрия:Hungary,is:Исландия:Iceland,in:Индия:India,id:Индонезия:Indonesia,ir:Иран:Iran,iq:Ирак:Iraq,ie:Ирландия:Ireland,im:о.Мэн:Isle of Man,il:Израиль:Israel,it:Италия:Italy,jm:Ямайка:Jamaica,jp:Япония:Japan,je:Джерси:Jersey,jo:Иордания:Jordan,kz:Казахстан:Kazakhstan,ke:Кения:Kenya,ki:Кирибати:Kiribati,kp:КНДР:North Korea,kr:Корея:South Korea,kw:Кувейт:Kuwait,kg:Киргизия:Kyrgyzstan,la:Лаос:Laos,lv:Латвия:Latvia,lb:Ливан:Lebanon,ls:Лесото:Lesotho,lr:Либерия:Liberia,ly:Ливия:Libya,li:Лихтенштейн:Liechtenstein,lt:Литва:Lithuania,lu:Люксембург:Luxembourg,mo:Макао:Macao,mg:Мадагаскар:Madagascar,mw:Малави:Malawi,my:Малайзия:Malaysia,mv:Мальдивы:Maldives,ml:Мали:Mali,mt:Мальта:Malta,mh:Маршаллы:Marshall Islands,mq:Мартиника:Martinique,mr:Мавритания:Mauritania,mu:Маврикий:Mauritius,yt:Майотта:Mayotte,mx:Мексика:Mexico,fm:Микронезия:Micronesia,md:Молдова:Moldova,mc:Монако:Monaco,mn:Монголия:Mongolia,me:Черногория:Montenegro,ms:Монтсеррат:Montserrat,ma:Марокко:Morocco,mz:Мозамбик:Mozambique,mm:Мьянма:Myanmar,na:Намибия:Namibia,nr:Науру:Nauru,np:Непал:Nepal,nl:Нидерланды:Netherlands,nc:Н.Каледония:New Caledonia,nz:Н.Зеландия:New Zealand,ni:Никарагуа:Nicaragua,ne:Нигер:Niger,ng:Нигерия:Nigeria,nu:Ниуэ:Niue,nf:о.Норфолк:Norfolk Island,mk:С.Македония:North Macedonia,mp:С.Марианские:Northern Mariana Is.,no:Норвегия:Norway,om:Оман:Oman,pk:Пакистан:Pakistan,pw:Палау:Palau,ps:Палестина:Palestine,pa:Панама:Panama,pg:Папуа:Papua New Guinea,py:Парагвай:Paraguay,pe:Перу:Peru,ph:Филиппины:Philippines,pn:Питкэрн:Pitcairn,pl:Польша:Poland,pt:Португалия:Portugal,pr:Пуэрто-Рико:Puerto Rico,qa:Катар:Qatar,re:Реюньон:Réunion,ro:Румыния:Romania,ru:Россия:Russia,rw:Руанда:Rwanda,bl:Сен-Барт:St. Barthélemy,sh:Св.Елены:St. Helena,kn:Сент-Китс:St. Kitts & Nevis,lc:Сент-Люсия:St. Lucia,mf:Сен-Мартен:St. Martin,pm:Сен-Пьер:St. Pierre & Miquelon,vc:Сент-Винсент:St. Vincent,ws:Самоа:Samoa,sm:Сан-Марино:San Marino,st:Сан-Томе:São Tomé & Príncipe,sa:Сауд.Аравия:Saudi Arabia,sn:Сенегал:Senegal,rs:Сербия:Serbia,sc:Сейшелы:Seychelles,sl:Сьерра-Леоне:Sierra Leone,sg:Сингапур:Singapore,sx:Синт-Мартен:Sint Maarten,sk:Словакия:Slovakia,si:Словения:Slovenia,sb:Соломоновы:Solomon Islands,so:Сомали:Somalia,za:ЮАР:South Africa,gs:Ю.Георгия:South Georgia,ss:Ю.Судан:South Sudan,es:Испания:Spain,lk:Шри-Ланка:Sri Lanka,sd:Судан:Sudan,sr:Суринам:Suriname,sj:Шпицберген:Svalbard & Jan Mayen,se:Швеция:Sweden,ch:Швейцария:Switzerland,sy:Сирия:Syria,tw:Тайвань:Taiwan,tj:Таджикистан:Tajikistan,tz:Танзания:Tanzania,th:Таиланд:Thailand,tl:Тимор-Лешти:Timor-Leste,tg:Того:Togo,tk:Токелау:Tokelau,to:Тонга:Tonga,tt:Тринидад:Trinidad & Tobago,tn:Тунис:Tunisia,tr:Турция:Türkiye,tm:Туркмения:Turkmenistan,tc:Тёркс и Кайкос:Turks & Caicos,tv:Тувалу:Tuvalu,ug:Уганда:Uganda,ua:Украина:Ukraine,ae:ОАЭ:UAE,gb:Великобритания:United Kingdom,us:США:USA,um:Внеш.о-ва США:US Outlying Is.,uy:Уругвай:Uruguay,uz:Узбекистан:Uzbekistan,vu:Вануату:Vanuatu,ve:Венесуэла:Venezuela,vn:Вьетнам:Vietnam,vg:Брит.Вирг.:British Virgin Is.,vi:Вирг.США:US Virgin Islands,wf:Уоллис:Wallis & Futuna,eh:Зап.Сахара:Western Sahara,ye:Йемен:Yemen,zm:Замбия:Zambia,zw:Зимбабве:Zimbabwe';
+var FLAG_DATA =
+    /* Специальные */
+    'world:Карта мира:World map,pirate:Пиратский:Pirate,' +
+    /* A */
+    'af:Афганистан:Afghanistan,ax:Аланды:Åland Islands,al:Албания:Albania,dz:Алжир:Algeria,' +
+    'as:Амер.Самоа:American Samoa,ad:Андорра:Andorra,ao:Ангола:Angola,ai:Ангилья:Anguilla,' +
+    'aq:Антарктида:Antarctica,ag:Антигуа:Antigua & Barbuda,ar:Аргентина:Argentina,am:Армения:Armenia,' +
+    'aw:Аруба:Aruba,au:Австралия:Australia,at:Австрия:Austria,az:Азербайджан:Azerbaijan,' +
+    /* B */
+    'bs:Багамы:Bahamas,bh:Бахрейн:Bahrain,bd:Бангладеш:Bangladesh,bb:Барбадос:Barbados,' +
+    'by:Беларусь:Belarus,be:Бельгия:Belgium,bz:Белиз:Belize,bj:Бенин:Benin,' +
+    'bm:Бермуды:Bermuda,bt:Бутан:Bhutan,bo:Боливия:Bolivia,bq:Бонэйр:Bonaire,' +
+    'ba:Босния:Bosnia & Herzegovina,bw:Ботсвана:Botswana,bv:о.Буве:Bouvet Island,br:Бразилия:Brazil,' +
+    'io:Брит.Инд.ок.:British Indian Ocean Terr.,bn:Бруней:Brunei,bg:Болгария:Bulgaria,' +
+    'bf:Буркина-Фасо:Burkina Faso,bi:Бурунди:Burundi,' +
+    /* C */
+    'cv:Кабо-Верде:Cape Verde,kh:Камбоджа:Cambodia,cm:Камерун:Cameroon,ca:Канада:Canada,' +
+    'ky:Кайманы:Cayman Islands,cf:ЦАР:Central African Rep.,td:Чад:Chad,cl:Чили:Chile,' +
+    'cn:Китай:China,cx:о.Рождества:Christmas Island,cc:Кокос.о-ва:Cocos Islands,co:Колумбия:Colombia,' +
+    'km:Коморы:Comoros,cg:Конго:Congo,cd:ДР Конго:DR Congo,ck:о-ва Кука:Cook Islands,' +
+    'cr:Коста-Рика:Costa Rica,ci:Кот-д’Ивуар:Côte d’Ivoire,hr:Хорватия:Croatia,cu:Куба:Cuba,' +
+    'cw:Кюрасао:Curaçao,cy:Кипр:Cyprus,cz:Чехия:Czechia,' +
+    /* D–E */
+    'dk:Дания:Denmark,dj:Джибути:Djibouti,dm:Доминика:Dominica,do:Доминикана:Dominican Rep.,' +
+    'ec:Эквадор:Ecuador,eg:Египет:Egypt,sv:Сальвадор:El Salvador,gq:Экв.Гвинея:Equatorial Guinea,' +
+    'er:Эритрея:Eritrea,ee:Эстония:Estonia,sz:Эсватини:Eswatini,et:Эфиопия:Ethiopia,' +
+    /* F */
+    'fk:Фолкленды:Falkland Islands,fo:Фареры:Faroe Islands,fj:Фиджи:Fiji,fi:Финляндия:Finland,' +
+    'fr:Франция:France,gf:Фр.Гвиана:French Guiana,pf:Фр.Полинезия:French Polynesia,tf:Фр.Юж.тер.:French Southern Terr.,' +
+    /* G */
+    'ga:Габон:Gabon,gm:Гамбия:Gambia,ge:Грузия:Georgia,de:Германия:Germany,' +
+    'gh:Гана:Ghana,gi:Гибралтар:Gibraltar,gr:Греция:Greece,gl:Гренландия:Greenland,' +
+    'gd:Гренада:Grenada,gp:Гваделупа:Guadeloupe,gu:Гуам:Guam,gt:Гватемала:Guatemala,' +
+    'gg:Гернси:Guernsey,gn:Гвинея:Guinea,gw:Гвинея-Бисау:Guinea-Bissau,gy:Гайана:Guyana,' +
+    /* H–I */
+    'ht:Гаити:Haiti,hm:о-ва Херд:Heard & McDonald Is.,va:Ватикан:Vatican City,hn:Гондурас:Honduras,' +
+    'hk:Гонконг:Hong Kong,hu:Венгрия:Hungary,is:Исландия:Iceland,in:Индия:India,' +
+    'id:Индонезия:Indonesia,ir:Иран:Iran,iq:Ирак:Iraq,ie:Ирландия:Ireland,' +
+    'im:о.Мэн:Isle of Man,il:Израиль:Israel,it:Италия:Italy,' +
+    /* J–K */
+    'jm:Ямайка:Jamaica,jp:Япония:Japan,je:Джерси:Jersey,jo:Иордания:Jordan,' +
+    'kz:Казахстан:Kazakhstan,ke:Кения:Kenya,ki:Кирибати:Kiribati,kp:КНДР:North Korea,' +
+    'kr:Корея:South Korea,kw:Кувейт:Kuwait,kg:Киргизия:Kyrgyzstan,' +
+    /* L */
+    'la:Лаос:Laos,lv:Латвия:Latvia,lb:Ливан:Lebanon,ls:Лесото:Lesotho,' +
+    'lr:Либерия:Liberia,ly:Ливия:Libya,li:Лихтенштейн:Liechtenstein,lt:Литва:Lithuania,lu:Люксембург:Luxembourg,' +
+    /* M */
+    'mo:Макао:Macao,mg:Мадагаскар:Madagascar,mw:Малави:Malawi,my:Малайзия:Malaysia,' +
+    'mv:Мальдивы:Maldives,ml:Мали:Mali,mt:Мальта:Malta,mh:Маршаллы:Marshall Islands,' +
+    'mq:Мартиника:Martinique,mr:Мавритания:Mauritania,mu:Маврикий:Mauritius,yt:Майотта:Mayotte,' +
+    'mx:Мексика:Mexico,fm:Микронезия:Micronesia,md:Молдова:Moldova,mc:Монако:Monaco,' +
+    'mn:Монголия:Mongolia,me:Черногория:Montenegro,ms:Монтсеррат:Montserrat,ma:Марокко:Morocco,' +
+    'mz:Мозамбик:Mozambique,mm:Мьянма:Myanmar,' +
+    /* N */
+    'na:Намибия:Namibia,nr:Науру:Nauru,np:Непал:Nepal,nl:Нидерланды:Netherlands,' +
+    'nc:Н.Каледония:New Caledonia,nz:Н.Зеландия:New Zealand,ni:Никарагуа:Nicaragua,' +
+    'ne:Нигер:Niger,ng:Нигерия:Nigeria,nu:Ниуэ:Niue,nf:о.Норфолк:Norfolk Island,' +
+    'mk:С.Македония:North Macedonia,mp:С.Марианские:Northern Mariana Is.,no:Норвегия:Norway,' +
+    /* O–P */
+    'om:Оман:Oman,pk:Пакистан:Pakistan,pw:Палау:Palau,ps:Палестина:Palestine,' +
+    'pa:Панама:Panama,pg:Папуа:Papua New Guinea,py:Парагвай:Paraguay,pe:Перу:Peru,' +
+    'ph:Филиппины:Philippines,pn:Питкэрн:Pitcairn,pl:Польша:Poland,pt:Португалия:Portugal,pr:Пуэрто-Рико:Puerto Rico,' +
+    /* Q–R */
+    'qa:Катар:Qatar,re:Реюньон:Réunion,ro:Румыния:Romania,ru:Россия:Russia,rw:Руанда:Rwanda,' +
+    /* S */
+    'bl:Сен-Барт:St. Barthélemy,sh:Св.Елены:St. Helena,kn:Сент-Китс:St. Kitts & Nevis,' +
+    'lc:Сент-Люсия:St. Lucia,mf:Сен-Мартен:St. Martin,pm:Сен-Пьер:St. Pierre & Miquelon,' +
+    'vc:Сент-Винсент:St. Vincent,ws:Самоа:Samoa,sm:Сан-Марино:San Marino,st:Сан-Томе:São Tomé & Príncipe,' +
+    'sa:Сауд.Аравия:Saudi Arabia,sn:Сенегал:Senegal,rs:Сербия:Serbia,sc:Сейшелы:Seychelles,' +
+    'sl:Сьерра-Леоне:Sierra Leone,sg:Сингапур:Singapore,sx:Синт-Мартен:Sint Maarten,' +
+    'sk:Словакия:Slovakia,si:Словения:Slovenia,sb:Соломоновы:Solomon Islands,so:Сомали:Somalia,' +
+    'za:ЮАР:South Africa,gs:Ю.Георгия:South Georgia,ss:Ю.Судан:South Sudan,es:Испания:Spain,' +
+    'lk:Шри-Ланка:Sri Lanka,sd:Судан:Sudan,sr:Суринам:Suriname,sj:Шпицберген:Svalbard & Jan Mayen,' +
+    'se:Швеция:Sweden,ch:Швейцария:Switzerland,sy:Сирия:Syria,' +
+    /* T */
+    'tw:Тайвань:Taiwan,tj:Таджикистан:Tajikistan,tz:Танзания:Tanzania,th:Таиланд:Thailand,' +
+    'tl:Тимор-Лешти:Timor-Leste,tg:Того:Togo,tk:Токелау:Tokelau,to:Тонга:Tonga,' +
+    'tt:Тринидад:Trinidad & Tobago,tn:Тунис:Tunisia,tr:Турция:Türkiye,tm:Туркмения:Turkmenistan,' +
+    'tc:Тёркс и Кайкос:Turks & Caicos,tv:Тувалу:Tuvalu,' +
+    /* U–Z */
+    'ug:Уганда:Uganda,ua:Украина:Ukraine,ae:ОАЭ:UAE,gb:Великобритания:United Kingdom,' +
+    'us:США:USA,um:Внеш.о-ва США:US Outlying Is.,uy:Уругвай:Uruguay,uz:Узбекистан:Uzbekistan,' +
+    'vu:Вануату:Vanuatu,ve:Венесуэла:Venezuela,vn:Вьетнам:Vietnam,vg:Брит.Вирг.:British Virgin Is.,' +
+    'vi:Вирг.США:US Virgin Islands,wf:Уоллис:Wallis & Futuna,eh:Зап.Сахара:Western Sahara,' +
+    'ye:Йемен:Yemen,zm:Замбия:Zambia,zw:Зимбабве:Zimbabwe';
 
 var FLAGS = FLAG_DATA.split(',').map(function (s) {
     var i1 = s.indexOf(':');
     var i2 = s.indexOf(':', i1 + 1);
-    return { code: s.slice(0, i1), ru: s.slice(i1 + 1, i2), en: s.slice(i2 + 1) };
+    return {
+        code: s.slice(0, i1),
+        ru: s.slice(i1 + 1, i2),
+        en: s.slice(i2 + 1)
+    };
 });
-var OLD_EMOJI_FLAGS = { '🗺️': 'world', '🏴‍☠️': 'pirate', '🇷🇺': 'ru', '🇺🇸': 'us', '🇺🇦': 'ua', '🇰🇿': 'kz', '🇧🇾': 'by', '🇩🇪': 'de', '🇫🇷': 'fr', '🇬🇧': 'gb', '🇯🇵': 'jp', '🇨🇳': 'cn', '🇲🇳': 'mn' };
 
-function flagName(f) { return LANG === 'ru' ? f.ru : f.en; }
+/* Миграция старых emoji-флагов из localStorage в коды */
+var OLD_EMOJI_FLAGS = {
+    '🗺️': 'world',
+    '🏴‍☠️': 'pirate',
+    '🇷🇺': 'ru',
+    '🇺🇸': 'us',
+    '🇺🇦': 'ua',
+    '🇰🇿': 'kz',
+    '🇧🇾': 'by',
+    '🇩🇪': 'de',
+    '🇫🇷': 'fr',
+    '🇬🇧': 'gb',
+    '🇯🇵': 'jp',
+    '🇨🇳': 'cn',
+    '🇲🇳': 'mn'
+};
 
+function flagName(f) {
+    return LANG === 'ru' ? f.ru : f.en;
+}
+
+/* Код страны → emoji-флаг (фолбэк, если картинки не доехали) */
 function codeToEmoji(code) {
     if (code === 'world') return '🗺️';
     if (code === 'pirate') return '🏴‍☠️';
@@ -994,14 +1983,21 @@ function codeToEmoji(code) {
         return String.fromCodePoint.apply(null, code.toUpperCase().split('').map(function (c) {
             return 0x1F1E6 + c.charCodeAt(0) - 65;
         }));
-    } catch (e) { return '🏳️'; }
+    } catch (e) {
+        return '🏳️';
+    }
 }
 
+/* Рендер флага картинкой с двумя фолбэками */
 function renderFlag(el, code) {
     el.innerHTML = '';
-    if (code === 'world' || code === 'pirate') { el.textContent = codeToEmoji(code); return; }
+    if (code === 'world' || code === 'pirate') {
+        el.textContent = codeToEmoji(code);
+        return;
+    }
     var img = document.createElement('img');
-    img.alt = code; img.dataset.stage = '0';
+    img.alt = code;
+    img.dataset.stage = '0';
     img.onerror = function () {
         if (img.dataset.stage === '0') {
             img.dataset.stage = '1';
@@ -1014,6 +2010,7 @@ function renderFlag(el, code) {
     el.appendChild(img);
 }
 
+/* Пересборка селекта флагов под текущий язык */
 function buildFlagSelect() {
     var sel = document.getElementById('settingFlag');
     var cur = sel.value || localStorage.getItem('chess_flag') || 'world';
@@ -1028,14 +2025,23 @@ function buildFlagSelect() {
 }
 
 /* ================================================================
-   4. SOUNDS
+   СЕКЦИЯ 4. ЗВУКИ CHESS.COM (9 оригинальных тем с GitHub-зеркала)
 ================================================================ */
-var SOUND_NAMES = ['move-self', 'move-opponent', 'capture', 'move-check', 'castle', 'promote', 'game-start', 'game-end', 'illegal', 'premove'];
+var SOUND_NAMES = [
+    'move-self', 'move-opponent', 'capture', 'move-check', 'castle',
+    'promote', 'game-start', 'game-end', 'illegal', 'premove'
+];
 var SOUNDS = {};
 
-function soundBase(theme) { return 'https://cdn.jsdelivr.net/gh/Orivoir/scraping-sound-effects-chess.com@main/assets/' + theme + '/'; }
-function soundBaseRaw(theme) { return 'https://raw.githubusercontent.com/Orivoir/scraping-sound-effects-chess.com/main/assets/' + theme + '/'; }
+function soundBase(theme) {
+    return 'https://cdn.jsdelivr.net/gh/Orivoir/scraping-sound-effects-chess.com@main/assets/' + theme + '/';
+}
 
+function soundBaseRaw(theme) {
+    return 'https://raw.githubusercontent.com/Orivoir/scraping-sound-effects-chess.com/main/assets/' + theme + '/';
+}
+
+/* Инициализация аудио-элементов темы с цепочкой фолбэков */
 function initSounds(theme) {
     soundTheme = theme;
     SOUNDS = {};
@@ -1049,18 +2055,30 @@ function initSounds(theme) {
         e.el.preload = 'auto';
         e.el.addEventListener('error', function () {
             e.bi++;
-            if (e.bi < urls.length) e.el.src = urls[e.bi];
-            else e.dead = true;
+            if (e.bi < urls.length) {
+                e.el.src = urls[e.bi];
+            } else {
+                e.dead = true;
+            }
         });
         SOUNDS[n] = e;
     });
 }
 
+/* WebAudio-контекст для синт-фолбэка */
 var audioCtx = null;
+
 function ensureAudio() {
-    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (!audioCtx) {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
 }
+
 document.addEventListener('click', ensureAudio);
 document.addEventListener('pointerdown', ensureAudio);
 
@@ -1074,28 +2092,51 @@ function tone(freq, dur, type, vol, delay, glideTo) {
     if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + dur);
     g.gain.setValueAtTime(vol || 0.2, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(t0); osc.stop(t0 + dur + 0.02);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
 }
 
+/* Синтезированный фолбэк, если mp3 недоступны (офлайн) */
 function synth(name) {
     ensureAudio();
     if (!audioCtx) return;
     switch (name) {
-        case 'move-self': case 'move-opponent': case 'premove': case 'castle':
-            tone(320, 0.09, 'sine', 0.25); tone(180, 0.07, 'triangle', 0.18, 0.01); break;
+        case 'move-self':
+        case 'move-opponent':
+        case 'premove':
+        case 'castle':
+            tone(320, 0.09, 'sine', 0.25);
+            tone(180, 0.07, 'triangle', 0.18, 0.01);
+            break;
         case 'capture':
-            tone(150, 0.14, 'square', 0.16); tone(90, 0.16, 'sine', 0.28, 0.02); break;
+            tone(150, 0.14, 'square', 0.16);
+            tone(90, 0.16, 'sine', 0.28, 0.02);
+            break;
         case 'move-check':
-            tone(320, 0.08, 'sine', 0.2); tone(880, 0.09, 'sine', 0.2, 0.08); tone(1170, 0.12, 'sine', 0.2, 0.17); break;
+            tone(320, 0.08, 'sine', 0.2);
+            tone(880, 0.09, 'sine', 0.2, 0.08);
+            tone(1170, 0.12, 'sine', 0.2, 0.17);
+            break;
         case 'promote':
-            tone(500, 0.1, 'sine', 0.2); tone(750, 0.12, 'sine', 0.2, 0.09); tone(1000, 0.16, 'sine', 0.2, 0.19); break;
+            tone(500, 0.1, 'sine', 0.2);
+            tone(750, 0.12, 'sine', 0.2, 0.09);
+            tone(1000, 0.16, 'sine', 0.2, 0.19);
+            break;
         case 'illegal':
-            tone(500, 0.45, 'sawtooth', 0.14, 0, 70); tone(250, 0.4, 'square', 0.08, 0.05, 60); break;
+            tone(500, 0.45, 'sawtooth', 0.14, 0, 70);
+            tone(250, 0.4, 'square', 0.08, 0.05, 60);
+            break;
         case 'game-start':
-            tone(392, 0.1, 'sine', 0.18); tone(523, 0.14, 'sine', 0.18, 0.1); break;
+            tone(392, 0.1, 'sine', 0.18);
+            tone(523, 0.14, 'sine', 0.18, 0.1);
+            break;
         case 'game-end':
-            tone(523, 0.18, 'sine', 0.2); tone(392, 0.22, 'sine', 0.2, 0.16); tone(262, 0.4, 'sine', 0.22, 0.32); break;
+            tone(523, 0.18, 'sine', 0.2);
+            tone(392, 0.22, 'sine', 0.2, 0.16);
+            tone(262, 0.4, 'sine', 0.22, 0.32);
+            break;
     }
 }
 
@@ -1107,18 +2148,27 @@ function playSound(name) {
             e.el.currentTime = 0;
             var p = e.el.play();
             if (p && p.catch) p.catch(function () { synth(name); });
-        } catch (err) { synth(name); }
-    } else synth(name);
+        } catch (err) {
+            synth(name);
+        }
+    } else {
+        synth(name);
+    }
 }
 
+/* Комбинированный звук хода: взятие/рокировка/шах/превращение имеют свои файлы */
 function playMoveSound(m, who) {
     var check = m.san && (m.san.indexOf('+') !== -1 || m.san.indexOf('#') !== -1);
     var castle = m.flags && (m.flags.indexOf('k') !== -1 || m.flags.indexOf('q') !== -1);
     if (m.captured) playSound('capture');
     if (castle) playSound('castle');
     if (check) playSound('move-check');
-    if (!m.captured && !castle && !check) playSound(who === 'player' ? 'move-self' : 'move-opponent');
-    if (m.promotion) setTimeout(function () { playSound('promote'); }, 150);
+    if (!m.captured && !castle && !check) {
+        playSound(who === 'player' ? 'move-self' : 'move-opponent');
+    }
+    if (m.promotion) {
+        setTimeout(function () { playSound('promote'); }, 150);
+    }
 }
 
 function toggleSound() {
@@ -1127,13 +2177,14 @@ function toggleSound() {
     syncSoundIcon();
     if (soundOn) playSound('move-self');
 }
+
 function syncSoundIcon() {
     document.getElementById('soundIconOn').style.display = soundOn ? '' : 'none';
     document.getElementById('soundIconOff').style.display = soundOn ? 'none' : '';
 }
 
 /* ================================================================
-   5. STATS
+   СЕКЦИЯ 5. СТАТИСТИКА СЕРИИ (W/L/D в localStorage)
 ================================================================ */
 function loadStats() {
     try {
@@ -1142,7 +2193,13 @@ function loadStats() {
     } catch (e) {}
     return { w: 0, l: 0, d: 0 };
 }
-function saveStats() { try { localStorage.setItem('chess_stats', JSON.stringify(STATS)); } catch (e) {} }
+
+function saveStats() {
+    try {
+        localStorage.setItem('chess_stats', JSON.stringify(STATS));
+    } catch (e) {}
+}
+
 function bumpStats(winner) {
     if (winner === 'player') STATS.w++;
     else if (winner === 'bot') STATS.l++;
@@ -1150,9 +2207,11 @@ function bumpStats(winner) {
     saveStats();
     updateStatsLine();
 }
+
 function updateStatsLine() {
     document.getElementById('playerScore').textContent = t('stats_line', [STATS.w, STATS.l, STATS.d]);
 }
+
 function resetStats() {
     STATS = { w: 0, l: 0, d: 0 };
     saveStats();
@@ -1160,19 +2219,24 @@ function resetStats() {
 }
 
 /* ================================================================
-   6. I18N APPLY
+   СЕКЦИЯ 6. ПРИМЕНЕНИЕ ЯЗЫКА И ПЕРЕКЛЮЧАТЕЛЬ EN/RU
 ================================================================ */
 function applyI18n() {
     document.documentElement.lang = LANG;
     document.title = t('app_title');
     document.getElementById('langLabel').textContent = LANG.toUpperCase();
 
+    /* Статичные тексты */
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
         el.textContent = t(el.getAttribute('data-i18n'));
     });
+
+    /* title-атрибуты (тултипы) */
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-title]'), function (el) {
         el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
     });
+
+    /* placeholder-ы */
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder]'), function (el) {
         el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
     });
@@ -1181,6 +2245,7 @@ function applyI18n() {
     document.getElementById('openingName').textContent = t(openingKey);
     updateStatsLine();
 
+    /* Живые строки модалок и оверлея */
     if (document.getElementById('sideModal').classList.contains('active')) {
         document.getElementById('sideCurrent').textContent =
             t('side_current', [t(playerColor === 'w' ? 'side_white' : 'side_black')]);
@@ -1199,7 +2264,7 @@ function toggleLang() {
 }
 
 /* ================================================================
-   7. BOOT
+   СЕКЦИЯ 7. ЗАПУСК
 ================================================================ */
 if (typeof Chess !== 'function') {
     showFatal(t('err_chessjs'));
@@ -1216,7 +2281,7 @@ if (typeof Chess !== 'function') {
 }
 
 /* ================================================================
-   8. CLOCKS
+   СЕКЦИЯ 8. ЧАСЫ
 ================================================================ */
 function fmtClock(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000));
@@ -1224,11 +2289,17 @@ function fmtClock(ms) {
     var ss = s % 60;
     return m + ':' + (ss < 10 ? '0' : '') + ss;
 }
+
 function updateClocks() {
     var cp = document.getElementById('clockPlayer');
     var cb = document.getElementById('clockBot');
-    if (!clockOn) { cp.classList.add('hidden'); cb.classList.add('hidden'); return; }
-    cp.classList.remove('hidden'); cb.classList.remove('hidden');
+    if (!clockOn) {
+        cp.classList.add('hidden');
+        cb.classList.add('hidden');
+        return;
+    }
+    cp.classList.remove('hidden');
+    cb.classList.remove('hidden');
     cp.textContent = fmtClock(times[playerColor]);
     cb.textContent = fmtClock(times[botColor]);
     var turn = game.turn();
@@ -1237,6 +2308,7 @@ function updateClocks() {
     cp.classList.toggle('low', times[playerColor] < 20000);
     cb.classList.toggle('low', times[botColor] < 20000);
 }
+
 function tickClock() {
     if (!clockOn || !gameStarted || isGameOver || viewIndex !== null) return;
     var tr = game.turn();
@@ -1252,24 +2324,29 @@ function tickClock() {
 }
 
 /* ================================================================
-   9. BOARD + PIECES
+   СЕКЦИЯ 9. ГЕОМЕТРИЯ ДОСКИ И КЛЕТКИ
 ================================================================ */
 function visualFromName(sq) {
-    var f = sq.charCodeAt(0) - 97, r = parseInt(sq[1], 10);
+    var f = sq.charCodeAt(0) - 97;
+    var r = parseInt(sq[1], 10);
     if (!manualFlip) return { vr: 8 - r, vc: f };
     return { vr: r - 1, vc: 7 - f };
 }
+
 function nameFromVisual(vr, vc) {
     var f = manualFlip ? (7 - vc) : vc;
     var r = manualFlip ? (vr + 1) : (8 - vr);
     return String.fromCharCode(97 + f) + r;
 }
 
+/* Можно ли схватить фигуру для drag/click */
 function canGrabPiece(piece) {
-    // Можно хватать свою фигуру только во время своего хода и в живой партии
-    return piece && piece.color === playerColor
-        && !isGameOver && viewIndex === null && !pendingPromotion
-        && game.turn() === playerColor;
+    return piece &&
+        piece.color === playerColor &&
+        !isGameOver &&
+        viewIndex === null &&
+        !pendingPromotion &&
+        game.turn() === playerColor;
 }
 
 function buildSquares() {
@@ -1285,19 +2362,24 @@ function buildSquares() {
                 var sq = document.createElement('div');
                 sq.className = 'square ' + (((f + r) % 2 === 0) ? 'light' : 'dark');
                 sq.dataset.square = sqName;
+
+                /* Координаты внутри клеток: ранг слева, файл снизу */
                 if (vc === 0) {
                     var cr = document.createElement('span');
-                    cr.className = 'coord rank'; cr.textContent = r;
+                    cr.className = 'coord rank';
+                    cr.textContent = r;
                     sq.appendChild(cr);
                 }
                 if (vr === 7) {
                     var cf = document.createElement('span');
-                    cf.className = 'coord file'; cf.textContent = String.fromCharCode(97 + f);
+                    cf.className = 'coord file';
+                    cf.textContent = String.fromCharCode(97 + f);
                     sq.appendChild(cf);
                 }
 
-                // pointer-events: клетки получают события для кликов и старта drag
-                sq.addEventListener('pointerdown', function (e) { onSquarePointerDown(e, sqName); });
+                sq.addEventListener('pointerdown', function (e) {
+                    onSquarePointerDown(e, sqName);
+                });
                 boardEl.appendChild(sq);
                 squaresEls[sqName] = sq;
             })(vr, vc);
@@ -1305,6 +2387,7 @@ function buildSquares() {
     }
 }
 
+/* Текущее отображаемое состояние: живая партия или просмотр истории */
 function currentState() {
     if (viewIndex !== null && hist[viewIndex]) return hist[viewIndex];
     return { board: game.board(), turn: game.turn(), lastMove: lastMove };
@@ -1322,13 +2405,14 @@ function updateSquareClasses() {
             if (possibleMoves.indexOf(sq) !== -1) {
                 el.classList.add(game.get(sq) ? 'possible-capture' : 'possible-move');
             }
-            // Курсор grab для своих фигур в свой ход
-            var p = game.get(sq);
-            if (canGrabPiece(p)) el.classList.add('can-grab');
+            if (canGrabPiece(game.get(sq))) el.classList.add('can-grab');
         }
     });
 }
 
+/* ================================================================
+   СЕКЦИЯ 10. ЭЛЕМЕНТЫ ФИГУР И ИХ ЖИЗНЕННЫЙ ЦИКЛ
+================================================================ */
 function setPos(el, sq) {
     var v = visualFromName(sq);
     el.style.transform = 'translate(' + (v.vc * 100) + '%,' + (v.vr * 100) + '%)';
@@ -1339,8 +2423,9 @@ function attachImgFallback(img, color, type) {
     var si = 0;
     img.onerror = function () {
         si++;
-        if (si < src.length) { img.src = src[si]; }
-        else {
+        if (si < src.length) {
+            img.src = src[si];
+        } else {
             var s = document.createElement('span');
             s.className = 'piece-fallback ' + color;
             s.textContent = UNICODE_PIECES[color][type];
@@ -1380,7 +2465,9 @@ function spawnPiece(sq, piece, animateIn) {
     pieceEls[sq] = el;
     if (animateIn) {
         requestAnimationFrame(function () {
-            requestAnimationFrame(function () { el.classList.remove('spawn'); });
+            requestAnimationFrame(function () {
+                el.classList.remove('spawn');
+            });
         });
     }
     return el;
@@ -1390,37 +2477,47 @@ function killPiece(el) {
     if (!el || el.dataset.dead) return;
     el.dataset.dead = '1';
     el.classList.add('dying');
-    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+    setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+    }, 260);
 }
 
 function targetFromBoard(boardArr) {
     var t2 = {};
     for (var r = 0; r < 8; r++) {
         for (var c = 0; c < 8; c++) {
-            if (boardArr[r][c]) t2[String.fromCharCode(97 + c) + (8 - r)] = boardArr[r][c];
+            if (boardArr[r][c]) {
+                t2[String.fromCharCode(97 + c) + (8 - r)] = boardArr[r][c];
+            }
         }
     }
     return t2;
 }
 
 /* ================================================================
-   10. ANIMATION ENGINE
+   СЕКЦИЯ 11. ДВИЖОК АНИМАЦИИ (скольжение / смерть / спавн / превращение)
 ================================================================ */
 function syncPieces(plan) {
     plan = plan || {};
     var layer = document.getElementById('pieceLayer');
     var target = targetFromBoard(currentState().board);
 
+    /* Мгновенная пересборка: рестарт, undo, flip, просмотр истории */
     if (plan.instant || viewIndex !== null) {
         layer.innerHTML = '';
         pieceEls = {};
-        Object.keys(target).forEach(function (sq) { spawnPiece(sq, target[sq], false); });
+        Object.keys(target).forEach(function (sq) {
+            spawnPiece(sq, target[sq], false);
+        });
         return;
     }
 
     var movedFrom = {};
-    (plan.moves || []).forEach(function (mv) { movedFrom[mv.from] = mv; });
+    (plan.moves || []).forEach(function (mv) {
+        movedFrom[mv.from] = mv;
+    });
 
+    /* 1) Скольжение фигур по своим маршрутам */
     (plan.moves || []).forEach(function (mv) {
         var el = pieceEls[mv.from];
         if (!el) return;
@@ -1433,6 +2530,7 @@ function syncPieces(plan) {
         setTimeout(function () { el.style.zIndex = ''; }, 300);
     });
 
+    /* 2) Превращение пешки: меняем картинку по прилёту */
     if (plan.promo) {
         (function (p) {
             setTimeout(function () {
@@ -1442,6 +2540,7 @@ function syncPieces(plan) {
         })(plan.promo);
     }
 
+    /* 3) Зачистка исчезнувших фигур (взятия, decoy-король и т.п.) */
     Object.keys(pieceEls).forEach(function (sq) {
         if (movedFrom[sq]) return;
         var el = pieceEls[sq];
@@ -1452,13 +2551,14 @@ function syncPieces(plan) {
         }
     });
 
+    /* 4) Спавн новых фигур с отскоком */
     Object.keys(target).forEach(function (sq) {
         if (!pieceEls[sq]) spawnPiece(sq, target[sq], true);
     });
 }
 
 /* ================================================================
-   11. MATERIAL
+   СЕКЦИЯ 12. МАТЕРИАЛ: ПОЛОСА + СЪЕДЕННЫЕ ФИГУРЫ
 ================================================================ */
 function materialOf(boardArr, color) {
     var sum = 0;
@@ -1483,7 +2583,9 @@ function updateMaterial(boardArr) {
         for (var r = 0; r < 8; r++) {
             for (var c = 0; c < 8; c++) {
                 var p = boardArr[r][c];
-                if (p && p.color === victimColor && counts[p.type] !== undefined) counts[p.type]++;
+                if (p && p.color === victimColor && counts[p.type] !== undefined) {
+                    counts[p.type]++;
+                }
             }
         }
         var html = '';
@@ -1500,12 +2602,14 @@ function updateMaterial(boardArr) {
     var advHtml = adv > 0 ? '<span class="cap-adv">+' + adv + '</span>' : '';
     var playerCap = capturedGlyphs(botColor);
     var botCap = capturedGlyphs(playerColor);
-    document.getElementById('playerCaptured').innerHTML = playerCap + ((diff > 0) === (playerColor === 'w') && adv ? advHtml : '');
-    document.getElementById('botCaptured').innerHTML = botCap + ((diff > 0) === (botColor === 'w') && adv ? advHtml : '');
+    document.getElementById('playerCaptured').innerHTML =
+        playerCap + (((diff > 0) === (playerColor === 'w')) && adv ? advHtml : '');
+    document.getElementById('botCaptured').innerHTML =
+        botCap + (((diff > 0) === (botColor === 'w')) && adv ? advHtml : '');
 }
 
 /* ================================================================
-   12. RENDER BOARD
+   СЕКЦИЯ 13. РЕНДЕР ДОСКИ
 ================================================================ */
 function renderBoard(plan) {
     plan = plan || {};
@@ -1526,10 +2630,15 @@ function renderBoard(plan) {
     updateClocks();
 }
 
+/* План анимации из обычного хода chess.js (включая рокировки) */
 function planFromMove(m) {
     var mv = [{ from: m.from, to: m.to }];
-    if (m.flags && m.flags.indexOf('k') !== -1) mv.push({ from: 'h' + m.from[1], to: 'f' + m.from[1] });
-    if (m.flags && m.flags.indexOf('q') !== -1) mv.push({ from: 'a' + m.from[1], to: 'd' + m.from[1] });
+    if (m.flags && m.flags.indexOf('k') !== -1) {
+        mv.push({ from: 'h' + m.from[1], to: 'f' + m.from[1] });
+    }
+    if (m.flags && m.flags.indexOf('q') !== -1) {
+        mv.push({ from: 'a' + m.from[1], to: 'd' + m.from[1] });
+    }
     var p = { moves: mv };
     if (m.promotion) p.promo = { square: m.to, color: m.color, piece: m.promotion };
     return p;
@@ -1544,11 +2653,13 @@ function isPromotionMove(from, to) {
 }
 
 /* ================================================================
-   13. HISTORY
+   СЕКЦИЯ 14. ИСТОРИЯ ПОЗИЦИЙ И ПРОСМОТР ХОДОВ
 ================================================================ */
 function cloneBoard(b) {
     return b.map(function (row) {
-        return row.map(function (p) { return p ? { type: p.type, color: p.color } : null; });
+        return row.map(function (p) {
+            return p ? { type: p.type, color: p.color } : null;
+        });
     });
 }
 
@@ -1568,10 +2679,12 @@ function renderMoves() {
     var el = document.getElementById('movelist');
     el.innerHTML = '';
 
+    /* Группировка плоской истории в строки "1. e4 e5" */
     var rows = [];
     hist.forEach(function (h, idx) {
-        if (h.color === 'w') rows.push({ num: rows.length + 1, w: idx, b: null });
-        else {
+        if (h.color === 'w') {
+            rows.push({ num: rows.length + 1, w: idx, b: null });
+        } else {
             if (!rows.length) rows.push({ num: 1, w: null, b: idx });
             else rows[rows.length - 1].b = idx;
         }
@@ -1596,8 +2709,11 @@ function renderMoves() {
         el.appendChild(div);
     });
 
+    /* Клики по ходам = просмотр позиции */
     Array.prototype.forEach.call(el.querySelectorAll('.move-cell[data-idx]'), function (c) {
-        c.addEventListener('click', function () { setView(parseInt(c.dataset.idx, 10)); });
+        c.addEventListener('click', function () {
+            setView(parseInt(c.dataset.idx, 10));
+        });
     });
 
     el.scrollTop = el.scrollHeight;
@@ -1606,7 +2722,9 @@ function renderMoves() {
 function setView(idx) {
     if (idx < 0 || idx >= hist.length) return;
     viewIndex = idx;
-    selectedSquare = null; possibleMoves = []; hintSquares = [];
+    selectedSquare = null;
+    possibleMoves = [];
+    hintSquares = [];
     renderBoard();
     renderMoves();
 }
@@ -1618,20 +2736,20 @@ function backToLive() {
 }
 
 /* ================================================================
-   14. DRAG & DROP (chess.com style)
+   СЕКЦИЯ 15. DRAG-AND-DROP В СТИЛЕ CHESS.COM
 ================================================================ */
 var drag = {
-    active: false,         // drag реально идёт (ghost создан)
-    pending: false,        // pointerdown был, ждём threshold
+    active: false,      // drag реально идёт (ghost создан)
+    pending: false,     // pointerdown был, ждём порог движения
     from: null,
-    piece: null,           // {color, type}
-    pieceEl: null,         // оригинал .pc (делаем полупрозрачным)
-    ghost: null,           // плавающий клон
-    startX: 0, startY: 0,
+    piece: null,
+    pieceEl: null,
+    ghost: null,
+    startX: 0,
+    startY: 0,
     pointerId: null
 };
-
-var DRAG_THRESHOLD = 5; // px
+var DRAG_THRESHOLD = 5; // px, чтобы отличить клик от перетаскивания
 
 function createDragGhost(piece) {
     var g = document.createElement('div');
@@ -1654,22 +2772,16 @@ function beginDrag(from, piece, pieceEl, x, y) {
     drag.from = from;
     drag.piece = piece;
     drag.pieceEl = pieceEl;
-
-    // оригинал — "призрак" на клетке
     if (pieceEl) pieceEl.classList.add('drag-source');
 
-    // показываем possible moves
     selectedSquare = from;
     possibleMoves = game.moves({ square: from, verbose: true }).map(function (m) { return m.to; });
     updateSquareClasses();
 
-    // создаём плавающий клон под курсором
     drag.ghost = createDragGhost(piece);
     drag.ghost.style.left = x + 'px';
     drag.ghost.style.top = y + 'px';
-
     document.body.classList.add('dragging');
-    playSound('move-self'); // лёгкий "подхват"
 }
 
 function moveDrag(x, y) {
@@ -1678,8 +2790,8 @@ function moveDrag(x, y) {
     drag.ghost.style.top = y + 'px';
 }
 
+/* Какая клетка под курсором (ghost временно прячем) */
 function squareAtPoint(x, y) {
-    // Временно прячем ghost, чтобы elementFromPoint не попал в него
     var g = drag.ghost;
     if (g) g.style.display = 'none';
     var el = document.elementFromPoint(x, y);
@@ -1694,15 +2806,12 @@ function squareAtPoint(x, y) {
 function endDrag(x, y) {
     var wasActive = drag.active;
     var wasFrom = drag.from;
-    var wasPending = drag.pending;
 
-    // Сброс состояния
     if (drag.pieceEl) drag.pieceEl.classList.remove('drag-source');
     document.body.classList.remove('dragging');
 
     var droppedSquare = wasActive ? squareAtPoint(x, y) : null;
 
-    // Очистить ghost
     destroyDragGhost();
     drag.active = false;
     drag.pending = false;
@@ -1711,21 +2820,21 @@ function endDrag(x, y) {
     drag.pieceEl = null;
     drag.pointerId = null;
 
+    /* Это был просто клик — отдаём обычной логике кликов */
     if (!wasActive) {
-        // Это был простой клик (не дотянули до threshold) — обычный onSquareClick
         if (wasFrom) onSquareClick(wasFrom);
         return;
     }
 
-    // Был полноценный drag: пытаемся сделать ход
     if (droppedSquare && possibleMoves.indexOf(droppedSquare) !== -1) {
-        // Валидный ход
+        /* Отпустили на валидной клетке */
         if (isPromotionMove(wasFrom, droppedSquare)) {
             if (autoPromote) {
                 doPlayerMove(wasFrom, droppedSquare, 'q');
             } else {
                 pendingPromotion = { from: wasFrom, to: droppedSquare };
-                selectedSquare = null; possibleMoves = [];
+                selectedSquare = null;
+                possibleMoves = [];
                 renderBoard();
                 showPromoModal();
             }
@@ -1733,7 +2842,7 @@ function endDrag(x, y) {
             doPlayerMove(wasFrom, droppedSquare, 'q');
         }
     } else if (droppedSquare) {
-        // Отпустили на клетке без валидного хода: если там своя фигура — выбираем её, иначе сбрасываем выделение
+        /* Отпустили на невалидной: своя фигура → выбрать её, иначе сброс */
         var p = game.get(droppedSquare);
         if (p && p.color === playerColor) {
             selectedSquare = droppedSquare;
@@ -1744,7 +2853,7 @@ function endDrag(x, y) {
         }
         renderBoard();
     } else {
-        // Отпустили вне доски — полный сброс
+        /* Отпустили вне доски */
         selectedSquare = null;
         possibleMoves = [];
         renderBoard();
@@ -1752,52 +2861,37 @@ function endDrag(x, y) {
 }
 
 function onSquarePointerDown(e, sqName) {
-    if (e.button !== undefined && e.button !== 0) return; // только левая кнопка / основной touch
+    if (e.button !== undefined && e.button !== 0) return;
     if (isGameOver || viewIndex !== null || pendingPromotion) return;
     if (game.turn() !== playerColor) return;
 
     var piece = game.get(sqName);
-    if (!canGrabPiece(piece)) {
-        // Если кликнули на чужую фигуру или пустую клетку — обрабатываем как обычный клик при отпускании
-        drag.pending = true;
-        drag.from = sqName;
-        drag.startX = e.clientX;
-        drag.startY = e.clientY;
-        drag.pointerId = e.pointerId;
-        return;
-    }
-
-    var pieceEl = pieceEls[sqName];
     drag.pending = true;
     drag.from = sqName;
-    drag.piece = piece;
-    drag.pieceEl = pieceEl;
     drag.startX = e.clientX;
     drag.startY = e.clientY;
     drag.pointerId = e.pointerId;
 
-    // Предотвращаем системный drag / выделение / контекстное меню
-    if (e.cancelable) e.preventDefault();
-
-    // Подхватываем события на document, чтобы не терять когда курсор уходит с клетки
-    try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (_) {}
+    if (canGrabPiece(piece)) {
+        drag.piece = piece;
+        drag.pieceEl = pieceEls[sqName];
+        if (e.cancelable) e.preventDefault();
+    } else {
+        drag.piece = null;
+        drag.pieceEl = null;
+    }
 }
 
-// Глобальные обработчики движения и отпускания
 document.addEventListener('pointermove', function (e) {
-    if (drag.pointerId === null) return;
-    if (e.pointerId !== drag.pointerId) return;
-
+    if (drag.pointerId === null || e.pointerId !== drag.pointerId) return;
     var dx = e.clientX - drag.startX;
     var dy = e.clientY - drag.startY;
 
     if (!drag.active) {
         if (drag.pending && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
-            // Перешли порог — если есть своя фигура, начинаем drag
             if (drag.piece && drag.pieceEl) {
                 beginDrag(drag.from, drag.piece, drag.pieceEl, e.clientX, e.clientY);
             } else {
-                // Чужая фигура / пустая клетка — не drag, но продолжаем слушать до pointerup
                 drag.pending = false;
             }
         }
@@ -1809,17 +2903,14 @@ document.addEventListener('pointermove', function (e) {
 }, { passive: false });
 
 document.addEventListener('pointerup', function (e) {
-    if (drag.pointerId === null) return;
-    if (e.pointerId !== drag.pointerId) return;
-
+    if (drag.pointerId === null || e.pointerId !== drag.pointerId) return;
     var from = drag.from;
     var wasActive = drag.active;
     var wasPending = drag.pending;
-    var x = e.clientX, y = e.clientY;
+    var x = e.clientX;
+    var y = e.clientY;
 
-    try { e.target.releasePointerCapture && e.target.releasePointerCapture(e.pointerId); } catch (_) {}
-
-    // Если drag не начался и pointerdown был на клетке БЕЗ своей фигуры — обработать как обычный click
+    /* Клик по клетке без своей фигуры → обычный клик */
     if (!wasActive && wasPending && !drag.piece) {
         drag.pointerId = null;
         drag.from = null;
@@ -1833,7 +2924,6 @@ document.addEventListener('pointerup', function (e) {
 
 document.addEventListener('pointercancel', function (e) {
     if (drag.pointerId !== e.pointerId) return;
-    // Системный жест прервал — сбрасываем всё
     if (drag.pieceEl) drag.pieceEl.classList.remove('drag-source');
     document.body.classList.remove('dragging');
     destroyDragGhost();
@@ -1843,15 +2933,17 @@ document.addEventListener('pointercancel', function (e) {
     drag.piece = null;
     drag.pieceEl = null;
     drag.pointerId = null;
-    selectedSquare = null; possibleMoves = [];
+    selectedSquare = null;
+    possibleMoves = [];
     renderBoard();
 });
 
-// Запрет системного контекстного меню на доске (чтобы правый клик не ломал drag)
-document.getElementById('board').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+document.getElementById('board').addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+});
 
 /* ================================================================
-   15. CLICK / MOVE FLOW (для кликов и drag-release)
+   СЕКЦИЯ 16. ХОДЫ ИГРОКА (клики и отпускание drag)
 ================================================================ */
 function onSquareClick(square) {
     if (isGameOver || viewIndex !== null || game.turn() !== playerColor || pendingPromotion) return;
@@ -1880,7 +2972,8 @@ function onSquareClick(square) {
             doPlayerMove(from, square, 'q');
         } else {
             pendingPromotion = { from: from, to: square };
-            selectedSquare = null; possibleMoves = [];
+            selectedSquare = null;
+            possibleMoves = [];
             renderBoard();
             showPromoModal();
         }
@@ -1893,12 +2986,17 @@ function onSquareClick(square) {
 function doPlayerMove(from, to, promotion) {
     pendingPromotion = null;
     var move = null;
-    try { move = game.move({ from: from, to: to, promotion: promotion }); } catch (e) { move = null; }
+    try {
+        move = game.move({ from: from, to: to, promotion: promotion });
+    } catch (e) {
+        move = null;
+    }
 
     if (move) {
         pushSnapshot();
         lastMove = { from: move.from, to: move.to };
-        selectedSquare = null; possibleMoves = [];
+        selectedSquare = null;
+        possibleMoves = [];
         pushHistory(move.color, move.san, null, lastMove);
         detectOpening(move.san);
         playMoveSound(move, 'player');
@@ -1912,11 +3010,13 @@ function doPlayerMove(from, to, promotion) {
         }
         scheduleBot(750);
     } else {
-        selectedSquare = null; possibleMoves = [];
+        selectedSquare = null;
+        possibleMoves = [];
         renderBoard();
     }
 }
 
+/* Отложенный ход бота с защитой от устаревших таймаутов */
 function scheduleBot(delay) {
     var id = gameId;
     setTimeout(function () {
@@ -1949,16 +3049,22 @@ function cancelPromotion() {
 }
 
 /* ================================================================
-   16. KING CHECK
+   СЕКЦИЯ 17. МГНОВЕННАЯ ПРОВЕРКА КОРОЛЕЙ
+   (конец игры в ту же секунду, как король съеден)
 ================================================================ */
 function checkKings() {
     if (isGameOver) return false;
-    var b = game.board(), wk = false, bk = false;
+    var b = game.board();
+    var wk = false;
+    var bk = false;
     for (var r = 0; r < 8; r++) {
         for (var c = 0; c < 8; c++) {
             var p = b[r][c];
             if (!p) continue;
-            if (p.type === 'k') { if (p.color === 'w') wk = true; else bk = true; }
+            if (p.type === 'k') {
+                if (p.color === 'w') wk = true;
+                else bk = true;
+            }
         }
     }
     if (!bk) { endGame('end_king_bot_dead', 'player'); return true; }
@@ -1967,7 +3073,7 @@ function checkKings() {
 }
 
 /* ================================================================
-   17. CHAT
+   СЕКЦИЯ 18. ЧАТ (говорит только C_ckfish)
 ================================================================ */
 function chatRow(cls, html) {
     var box = document.getElementById('chatbox');
@@ -1977,6 +3083,7 @@ function chatRow(cls, html) {
     box.appendChild(r);
     box.scrollTop = box.scrollHeight;
 }
+
 function botSay(text) {
     chatRow('bot',
         '<img class="bot-avatar" src="cockfish.png" onerror="this.onerror=null;this.src=\'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 fill=%22%23e8e0b4%22/%3E%3Ctext y=%22.9em%22 font-size=%2270%22 x=%2210%22%3E🐟%3C/text%3E%3C/svg%3E\'">' +
@@ -1985,7 +3092,7 @@ function botSay(text) {
 }
 
 /* ================================================================
-   18. UNDO
+   СЕКЦИЯ 19. ОТМЕНА ХОДА (снимки FEN + история + часы)
 ================================================================ */
 function pushSnapshot() {
     undoStack.push({
@@ -1998,19 +3105,31 @@ function pushSnapshot() {
 }
 
 function undoMove() {
-    if (isGameOver || !undoStack.length) { botSay(t('bot_undo_no')); return; }
+    if (isGameOver || !undoStack.length) {
+        botSay(t('bot_undo_no'));
+        return;
+    }
     gameId++;
     viewIndex = null;
     var snap = undoStack.pop();
-    while (snap && snap.fen.split(' ')[1] !== playerColor && undoStack.length > 0) snap = undoStack.pop();
-    if (!snap || snap.fen.split(' ')[1] !== playerColor) { botSay(t('bot_undo_no2')); return; }
+    while (snap && snap.fen.split(' ')[1] !== playerColor && undoStack.length > 0) {
+        snap = undoStack.pop();
+    }
+    if (!snap || snap.fen.split(' ')[1] !== playerColor) {
+        botSay(t('bot_undo_no2'));
+        return;
+    }
 
     game.load(snap.fen);
     hist = hist.slice(0, snap.histLen);
     openingKey = snap.openingKey;
     document.getElementById('openingName').textContent = t(openingKey);
     times = snap.times;
-    lastMove = null; selectedSquare = null; possibleMoves = []; hintSquares = []; pendingPromotion = null;
+    lastMove = null;
+    selectedSquare = null;
+    possibleMoves = [];
+    hintSquares = [];
+    pendingPromotion = null;
 
     renderMoves();
     renderBoard({ instant: true });
@@ -2019,7 +3138,8 @@ function undoMove() {
 }
 
 /* ================================================================
-   19. TURN SWITCH
+   СЕКЦИЯ 20. ПЕРЕДАЧА ОЧЕРЕДИ ХОДА ИГРОКУ
+   (фикс en-passant и рокировок в FEN после нелегальных трюков)
 ================================================================ */
 function switchTurnToPlayer() {
     var p = game.fen().split(' ');
@@ -2035,7 +3155,8 @@ function switchTurnToPlayer() {
 }
 
 /* ================================================================
-   20. BOT
+   СЕКЦИЯ 21. БОТ И ЕГО ШУТОЧНЫЕ ДЕБЮТЫ
+   Каждая шутка возвращает true/false: пропуск хода невозможен.
 ================================================================ */
 function botMove() {
     if (isGameOver) return;
@@ -2043,9 +3164,17 @@ function botMove() {
     pushSnapshot();
 
     var acted = false;
-    try { acted = botThink(); } catch (e) { acted = false; }
+    try {
+        acted = botThink();
+    } catch (e) {
+        acted = false;
+    }
     if (!acted && !isGameOver) {
-        try { acted = normalMove(); } catch (e) { acted = false; }
+        try {
+            acted = normalMove();
+        } catch (e) {
+            acted = false;
+        }
     }
     if (!acted && !isGameOver) switchTurnToPlayer();
     if (!isGameOver && game.turn() !== playerColor) switchTurnToPlayer();
@@ -2085,13 +3214,10 @@ function normalMove() {
 }
 
 function randomTaunt() {
-    var n = 1 + Math.floor(Math.random() * 6);
-    return t('taunt_' + n);
+    return t('taunt_' + (1 + Math.floor(Math.random() * 6)));
 }
 
-/* ================================================================
-   21. JOKES
-================================================================ */
+/* Дебют Чингисхана: 8 коней на 3-й (или 6-й) линии */
 function genghisKhan() {
     var rank = (botColor === 'w') ? '3' : '6';
     ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].forEach(function (f) {
@@ -2108,8 +3234,11 @@ function genghisKhan() {
     return true;
 }
 
+/* Дебют Пидра I: decoy-король рассыпается, пешка раскрывается как настоящий */
 function pidrOne() {
-    var b = game.board(), fakeKingSq = null, pawnSq = null;
+    var b = game.board();
+    var fakeKingSq = null;
+    var pawnSq = null;
     for (var r = 0; r < 8; r++) {
         for (var c = 0; c < 8; c++) {
             var p = b[r][c];
@@ -2134,6 +3263,7 @@ function pidrOne() {
     return true;
 }
 
+/* Дебют Мгновенной Победы: ферзь бота телепортом съедает короля игрока */
 function instantWin() {
     var pos = scanPieces();
     if (!pos.botQueen || !pos.humanKing) return false;
@@ -2151,6 +3281,7 @@ function instantWin() {
     return true;
 }
 
+/* Дебют Огня по Своим: ферзь игрока предаёт и съедает его же короля */
 function friendlyFire() {
     var pos = scanPieces();
     if (!pos.humanQueen || !pos.humanKing || pos.humanQueen === pos.humanKing) return false;
@@ -2185,11 +3316,12 @@ function scanPieces() {
 }
 
 /* ================================================================
-   22. OPENINGS / BUTTONS
+   СЕКЦИЯ 22. ДЕБЮТЫ-НАЗВАНИЯ И КНОПКИ ДЕЙСТВИЙ
 ================================================================ */
 function detectOpening(san) {
     if (hist.length <= 3 && OPENING_MAP[san]) setOpening(OPENING_MAP[san]);
 }
+
 function setOpening(key) {
     openingKey = key;
     document.getElementById('openingName').textContent = t(key);
@@ -2213,10 +3345,16 @@ function giveHint() {
     renderBoard();
     playSound('move-check');
     botSay(t('bot_hint'));
-    setTimeout(function () { hintSquares = []; renderBoard(); }, 3000);
+    setTimeout(function () {
+        hintSquares = [];
+        renderBoard();
+    }, 3000);
 }
 
-function toggleFlip() { manualFlip = !manualFlip; renderBoard({ instant: true }); }
+function toggleFlip() {
+    manualFlip = !manualFlip;
+    renderBoard({ instant: true });
+}
 
 function copyPGN() {
     var p = game.pgn();
@@ -2233,7 +3371,8 @@ function downloadPGN() {
 }
 
 /* ================================================================
-   23. FEN
+   СЕКЦИЯ 23. ИМПОРТ / ЭКСПОРТ FEN
+   Успех = модалка закрывается, ошибка = красное мигание поля.
 ================================================================ */
 function flashFenBad() {
     var el = document.getElementById('fenInput');
@@ -2244,16 +3383,28 @@ function flashFenBad() {
 
 function importFen() {
     var fen = document.getElementById('fenInput').value.trim();
-    if (!fen) { flashFenBad(); return; }
+    if (!fen) {
+        flashFenBad();
+        return;
+    }
     var test = new Chess();
-    if (test.load(fen) !== true) { flashFenBad(); return; }
+    if (test.load(fen) !== true) {
+        flashFenBad();
+        return;
+    }
 
     gameId++;
     game = test;
-    hist = []; viewIndex = null; undoStack = [];
-    selectedSquare = null; possibleMoves = []; hintSquares = []; lastMove = null;
-    isGameOver = false; lastEnd = null;
-    botMoveNumber = 5;
+    hist = [];
+    viewIndex = null;
+    undoStack = [];
+    selectedSquare = null;
+    possibleMoves = [];
+    hintSquares = [];
+    lastMove = null;
+    isGameOver = false;
+    lastEnd = null;
+    botMoveNumber = 5; /* шутки первого хода не срабатывают */
     setOpening('open_custom');
     document.getElementById('gameOverOverlay').classList.remove('active');
     times = { w: gameTimeSec * 1000, b: gameTimeSec * 1000 };
@@ -2270,7 +3421,7 @@ function exportFen() {
 }
 
 /* ================================================================
-   24. SIDES / LAYOUT / SETTINGS
+   СЕКЦИЯ 24. СТОРОНЫ, РАСКЛАДКА, НАСТРОЙКИ, ИМПОРТ АВАТАРКИ
 ================================================================ */
 function openSideModal() {
     document.getElementById('sideCurrent').textContent =
@@ -2297,9 +3448,13 @@ function chooseSide(side) {
 
 function cancelSide() {
     document.getElementById('sideModal').classList.remove('active');
-    if (!gameStarted) { gameStarted = true; resetGame(); }
+    if (!gameStarted) {
+        gameStarted = true;
+        resetGame();
+    }
 }
 
+/* Бот всегда снизу: панели меняются местами под цвет игрока */
 function applyLayout() {
     if (playerColor === 'w') {
         document.getElementById('playerBar').style.order = 3;
@@ -2322,7 +3477,9 @@ function loadSettings() {
 
     if (OLD_EMOJI_FLAGS[flag]) flag = OLD_EMOJI_FLAGS[flag];
     var ok = false;
-    for (var i = 0; i < FLAGS.length; i++) if (FLAGS[i].code === flag) ok = true;
+    for (var i = 0; i < FLAGS.length; i++) {
+        if (FLAGS[i].code === flag) ok = true;
+    }
     if (!ok) flag = 'world';
 
     playerColor = side;
@@ -2343,9 +3500,10 @@ function loadSettings() {
     document.getElementById('settingAutoPromote').checked = autoPromote;
     document.getElementById('settingSoundTheme').value = soundTheme;
     document.getElementById('settingPieceTheme').value = pieceTheme;
-    document.getElementById('settingLegal').checked = false;
+    document.getElementById('settingLegal').checked = false; /* всегда denied */
 }
 
+/* Импорт аватарки файлом со сжатием до 128px (чтобы влезть в localStorage) */
 document.getElementById('avatarFile').addEventListener('change', function (ev) {
     var f = ev.target.files && ev.target.files[0];
     if (!f || !f.type.match(/^image\//)) return;
@@ -2355,7 +3513,8 @@ document.getElementById('avatarFile').addEventListener('change', function (ev) {
         img.onload = function () {
             var s = 128;
             var cv = document.createElement('canvas');
-            cv.width = s; cv.height = s;
+            cv.width = s;
+            cv.height = s;
             var ctx = cv.getContext('2d');
             var m = Math.min(img.width, img.height);
             ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
@@ -2367,8 +3526,13 @@ document.getElementById('avatarFile').addEventListener('change', function (ev) {
     rd.readAsDataURL(f);
 });
 
-function openSettings() { document.getElementById('settingsModal').classList.add('active'); }
-function closeSettings() { document.getElementById('settingsModal').classList.remove('active'); }
+function openSettings() {
+    document.getElementById('settingsModal').classList.add('active');
+}
+
+function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('active');
+}
 
 function saveSettings() {
     var oldSide = localStorage.getItem('chess_side') || 'b';
@@ -2391,7 +3555,9 @@ function saveSettings() {
 
     var url = document.getElementById('settingAvatar').value.trim();
     var fin = pendingAvatar || url || localStorage.getItem('chess_avatar') || '';
-    try { localStorage.setItem('chess_avatar', fin); } catch (e) {}
+    try {
+        localStorage.setItem('chess_avatar', fin);
+    } catch (e) {}
     pendingAvatar = null;
 
     loadSettings();
@@ -2404,7 +3570,7 @@ function saveSettings() {
 }
 
 /* ================================================================
-   25. GAME END / RESTART
+   СЕКЦИЯ 25. КОНЕЦ ИГРЫ И РЕСТАРТ
 ================================================================ */
 function endGame(key, winner, params) {
     if (isGameOver) return;
@@ -2421,9 +3587,17 @@ function endGame(key, winner, params) {
 function resetGame() {
     gameId++;
     game = new Chess();
-    selectedSquare = null; possibleMoves = []; hintSquares = [];
-    lastMove = null; isGameOver = false; botMoveNumber = 0; lastEnd = null;
-    hist = []; undoStack = []; viewIndex = null; pendingPromotion = null;
+    selectedSquare = null;
+    possibleMoves = [];
+    hintSquares = [];
+    lastMove = null;
+    isGameOver = false;
+    botMoveNumber = 0;
+    lastEnd = null;
+    hist = [];
+    undoStack = [];
+    viewIndex = null;
+    pendingPromotion = null;
     times = { w: gameTimeSec * 1000, b: gameTimeSec * 1000 };
     clockOn = gameTimeSec > 0;
 
@@ -2440,20 +3614,25 @@ function resetGame() {
 }
 
 /* ================================================================
-   26. LEGAL-PLAY SWITCH → access_denied
+   СЕКЦИЯ 26. ТУМБЛЕР "ЛЕГАЛЬНОЙ ИГРЫ" → Stockfish 19 → access_denied
+   Исследование: официальных wasm-сборок SF19 нет, комьюнити-порты
+   остановились на SF16/17, cross-origin Worker и COOP/COEP блокируют
+   загрузку в single-file сайте. Поэтому по спецификации: фейковый
+   тумблер + внутристраничное терминальное окно отказа.
 ================================================================ */
 function attemptLegal() {
     legalAttempts++;
     var wrap = document.getElementById('legalSwitchWrap');
     var input = document.getElementById('settingLegal');
 
-    input.checked = true;
-    wrap.classList.remove('deny'); void wrap.offsetWidth;
+    input.checked = true;                      /* визуальное включение */
+    wrap.classList.remove('deny');
+    void wrap.offsetWidth;                     /* перезапуск анимации */
     wrap.classList.add('deny');
     playSound('illegal');
 
     setTimeout(function () {
-        input.checked = false;
+        input.checked = false;                 /* отщёлкивание: отказ */
         openErr();
         if (legalAttempts === 1) botSay(t('bot_legal_deny'));
         else if (legalAttempts % 3 === 0) botSay(t('bot_legal_deny3'));
